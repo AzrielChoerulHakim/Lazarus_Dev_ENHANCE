@@ -1,0 +1,189 @@
+// Orthographic ray/sphere intersections. One transparent context for all seven worlds.
+export function planets(canvas){
+ const gl=canvas.getContext('webgl',{alpha:true,antialias:false});
+ if(!gl)throw Error('WebGL unavailable');
+ const program=gl.createProgram();
+ function shader(type,source,target=program){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,source);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(target,s);gl.deleteShader(s);
+ }
+ shader(gl.VERTEX_SHADER,`attribute vec2 vertex; varying vec2 uv;
+ void main(){uv=vertex;gl_Position=vec4(vertex,0.,1.);}`);
+ shader(gl.FRAGMENT_SHADER,`precision highp float;
+ varying vec2 uv;
+ uniform vec3 tint;
+ uniform float id,time;
+ float hash(vec2 p){
+  vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
+  a+=dot(a,a.yzx+33.33);
+  return fract((a.x+a.y)*a.z);
+ }
+ float noise(vec2 p){
+  vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+  return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);
+ }
+ float clouds(vec2 p){
+  float s=0.,amp=.5;
+  for(int i=0;i<5;i++){s+=amp*noise(p);p=mat2(1.7,1.2,-1.2,1.7)*p+11.;amp*=.51;}
+  return s;
+ }
+ void main(){
+  float tilt=.31*sin(id*3.8+1.);
+  vec2 p=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*uv*1.92;
+  float r=length(p),ring=length(p*vec2(1.,4.6));
+  bool saturn=id==0.||id==6.;
+  if(saturn && ring>1.16 && ring<1.84 && (p.y<0.||r>1.)){
+   float a=(.28+.66*noise(vec2(ring*110.,id)))*(1.-smoothstep(1.76,1.84,ring));
+   if(id==6.)a*=.18+.82*step(.67,fract(ring*6.));
+   if(ring>1.52 && ring<1.57)a*=.15;
+   gl_FragColor=vec4(mix(tint,vec3(1.),.55)*a,a);return;
+  }
+  if(r>1.){
+   float a=.38*exp(-9.*(r-1.))*max(0.,.65-p.x*.4+p.y*.4);
+   gl_FragColor=vec4(tint*a,a);return;
+  }
+  vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
+  vec2 st=vec2(atan(n.x,n.z)+time*.085,asin(n.y))*3.+id*38.;
+  float field=clouds(st);
+  float f=clouds(st*vec2(.7,6.)+field*1.9);
+  if(mod(id,2.)==1.)f=clouds(st*2.+field*3.);
+  vec3 rock=mix(tint*.26,tint*1.27,smoothstep(.17,.62,f));
+  rock=mix(rock,vec3(1.,.92,.84),smoothstep(.53,.79,f));
+  float light=max(0.,dot(n,normalize(vec3(-.75,.72,.45))));
+  // Surface coordinates follow the rotating sphere.
+  vec2 q=st-id*38.;
+  if(id==0.){
+   // Storybook: a paper sun and layered, hand-cut hills.
+   rock=vec3(1.,.91,.71);
+   float hill=.48*sin(q.x*1.6)+field*.46;
+   if(length(q-vec2(mod(time*.085*3.+4.,8.)-4.,1.6))<.66)rock=vec3(1.,.58,.12);
+   if(q.y<hill)rock=vec3(.65,.57,.78);
+   if(q.y<.53*cos(q.x*2.)-.69+field*.3)rock=vec3(.22,.55,.43);
+   if(q.y<hill-1.82)rock=vec3(.94,.52,.31);
+   rock*=.84+.24*noise(q*56.);
+  }else if(id==1.){
+   // Halfmile: monochrome halftone, red print registration.
+   float ink=step(length(fract(q*4.)-.5),.72*(1.-field));
+   rock=mix(vec3(.96,.9,.78),vec3(.055),ink);
+   if(abs(q.y-.24*q.x+floor(q.x/9.)*2.16)<.44)rock=vec3(.94,.06,.025);
+  }else if(id==2.){
+   // Ninth Meridian: night emulsion and thin violet meridians.
+   rock=mix(vec3(.07,.055,.12),tint,smoothstep(.32,.86,field));
+   rock+=.58*step(.957,fract(q.x*.86))+.68*step(.985,hash(floor(q*17.)));
+  }else if(id==3.){
+   // Cullet: hard graphic shards in violet and acid yellow.
+   vec2 cell=fract(q*.49);
+   float cut=step(cell.x,cell.y);
+   rock=mix(vec3(.22,.045,.83),vec3(.53,.24,1.),cut);
+   if(fract((q.x+q.y)*.32)<.13)rock=vec3(1.,1.,.02);
+  }else if(id==4.){
+   // MØDE: icy satin folds and a navy seam.
+   float fold=sin(q.x*2.6+sin(q.y*1.6)+field);
+   rock=mix(vec3(.06,.1,.27),vec3(.94,.97,1.),smoothstep(-1.,.41,fold));
+   rock+=.38*pow(max(0.,fold),12.);
+  }else if(id==5.){
+   // Pencil Sketch: drafting lines on aubergine tracing paper.
+   vec2 iso=vec2(q.x*.866+q.y*.5,q.x*.866-q.y*.5);
+   vec2 line=abs(fract(iso*1.25+field*.07)-.5);
+   rock=vec3(.22,.14,.32)+tint*.26*field;
+   rock+=.48*step(min(line.x,line.y),.044);
+   if(abs(fract(q.y*.57)-.5)<.036)rock=vec3(1.,.62,.13);
+  }else{
+   // Orbit Timeline: equatorial tracks and cobalt milestones.
+   vec2 grid=fract(q*vec2(.55,.77))-.5;
+   rock=mix(vec3(.16,.29,.94),vec3(.93,.95,1.),smoothstep(.25,.7,field));
+   if(abs(grid.y)<.04)rock=vec3(.045,.08,.26);
+   if(length(grid)<.12)rock=vec3(.14,.2,1.);
+  }
+  vec3 c=rock*(.085+1.24*sqrt(light))+pow(1.-n.z,3.)*(tint+.22)*(.28+light);
+  gl_FragColor=vec4(c,1.);
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const quad=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const v=gl.getAttribLocation(program,'vertex');
+ gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,2,gl.FLOAT,false,0,0);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const [id,time,tint]=['id','time','tint'].map(k=>gl.getUniformLocation(program,k));
+ // Lazarus Dev brand ribbon, rendered inside the same context as the planets.
+ const core=gl.createProgram();
+ shader(gl.VERTEX_SHADER,`
+ attribute vec2 uv;
+ uniform float time;
+ varying vec3 normal;
+ varying float side;
+ vec3 surface(float u,float v){
+   float a=u+time*.26;
+   vec3 radial=vec3(cos(a),sin(a),0.);
+   float twist=2.*u+time;
+   float r=.65+.095*sin(3.*u-time*.24);
+   vec3 p=radial*(r+.23*v*cos(twist));
+   p.z=.26*sin(2.*u)+.22*v*sin(twist)+.045*v*v;
+   p.yz=mat2(.87,.493,-.493,.87)*p.yz;
+   p.xy=mat2(.83,.558,-.558,.83)*p.xy;
+   return p;
+ }
+ void main(){
+   vec3 p=surface(uv.x,uv.y);
+   normal=normalize(cross(surface(uv.x+.002,uv.y)-p,surface(uv.x,uv.y+.002)-p));
+   side=uv.y;
+   gl_Position=vec4(p.xy,-p.z*.6,1.-.14*p.z);
+ }`,core);
+ shader(gl.FRAGMENT_SHADER,`
+ precision mediump float;
+ varying vec3 normal;
+ varying float side;
+ void main(){
+   vec3 n=normalize(normal);
+   vec3 r=reflect(vec3(0.,0.,-1.),n);
+   float strip=pow(max(0.,1.-abs(r.y-.28)),14.);
+   float rim=smoothstep(.93,1.,abs(side));
+   float light=.48+.46*r.x;
+   vec3 metal=mix(vec3(.18,.003,.064),vec3(1.,.07,.48),light);
+   metal+=vec3(.9,.54,.72)*(strip+.38*rim+.26*pow(1.-abs(n.z),3.));
+   gl_FragColor=vec4(metal,1.);
+ }`,core);
+ gl.linkProgram(core);
+ if(!gl.getProgramParameter(core,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(core));
+ const strip=gl.createBuffer(),points=[];
+ for(let u=0;u<160;u++){
+  for(let j=0;j<=12;j++){
+   for(const edge of [0,1])points.push((u+edge)*Math.PI/80,j/6-1);
+  }
+  // Degenerate triangles separate adjacent strips.
+  points.push((u+1)*Math.PI/80,1,(u+1)*Math.PI/80,-1);
+ }
+ gl.bindBuffer(gl.ARRAY_BUFFER,strip);
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
+ const uv=gl.getAttribLocation(core,'uv'),phase=gl.getUniformLocation(core,'time');
+ gl.enableVertexAttribArray(uv);
+ return (bodies,w,h,t)=>{
+  const d=Math.min(devicePixelRatio,1.6);
+  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+  }
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+  gl.vertexAttribPointer(v,2,gl.FLOAT,false,0,0);
+  gl.disable(gl.DEPTH_TEST);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(time,t);
+  for(const {x,y,size,i,color} of bodies){
+   const radius=size*.96;
+   gl.viewport((x-radius)*d,(h-y-radius)*d,2*radius*d,2*radius*d);
+   gl.uniform1f(id,i);gl.uniform3fv(tint,color);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+  const side=Math.min(w*.25,h*.35)*d;
+  gl.viewport((w*d-side)/2,(h*d-side)/2,side,side);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(core);
+  gl.bindBuffer(gl.ARRAY_BUFFER,strip);
+  gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0);
+  gl.uniform1f(phase,t*.24);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,points.length/2);
+ };
+}

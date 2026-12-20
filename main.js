@@ -81,40 +81,87 @@ nav.innerHTML='<button aria-label="Desain sebelumnya">←</button><span></span><
 orbit.append(nav);
 const [prev,count,next]=nav.children;
 const last=cards.length-1;
-let shrink=.17,step=0,pitch=0,current=-1,frame=0;
+const system=document.createElement('div');
+system.className='system';
+system.innerHTML='<canvas aria-hidden="true"></canvas><img src="assets/fold-mark.svg" alt="Lazarus Dev">';
+rail.before(system);
+const canvas=system.querySelector('canvas');
+const colors=['ffd594','ec3726','b4a0ff','6331ff','b6ceff','ad87dc','6290ff'];
+const bodies=cards.map((card,i)=>{
+ const button=document.createElement('button');
+ button.setAttribute('aria-label',card.querySelector('h3').textContent);
+ button.style.setProperty('--tone','#'+colors[i]);
+ button.onclick=()=>seekCard(i,'smooth');
+ system.append(button);
+ return {i,button,color:colors[i].match(/../g).map(c=>parseInt(c,16)/255)};
+});
+for(let i=1;i<=145;i++){
+ const star=document.createElement('i');
+ star.className='star';
+ star.style.cssText='left:'+i*71.721%100+'%;top:'+i*i*13.61%100+'%;opacity:'+(.08+i*.37%.54);
+ orbit.prepend(star);
+}
+const moving=matchMedia('(prefers-reduced-motion:no-preference) and (min-height:480px)');
+let step=0,pitch=0,current=-1,frame=0,w,h,paint,shown=false,clock;
+function drawPlanets(t){
+ if(paint&&shown&&step)paint(bodies,w,h,t/1000);
+}
+function animate(t){
+ if(!shown||!step||!paint||document.hidden)return;
+ drawPlanets(t);
+ clock=setTimeout(()=>requestAnimationFrame(animate),40);
+}
+function restart(){clearTimeout(clock);animate(performance.now())}
+new IntersectionObserver(([entry])=>{
+ shown=entry.isIntersecting;
+ restart();
+}).observe(system);
+document.addEventListener('visibilitychange',restart);
+canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
+import('./planets.js?v=solar2').then(({planets})=>{
+ paint=planets(canvas);
+ system.classList.add('gpu');
+ restart();
+}).catch(e=>console.warn(e));
 function positionRail(){
  frame=0;
  if(!step)return;
  const progress=clamp(-catalogue.getBoundingClientRect().top/(step*last))*last;
  rail.style.transform='translate3d('+(-pitch*progress)+'px,0,0)';
- cards.forEach((card,i)=>{
-  const d=Math.min(1,Math.abs(i-progress));
-  card.style.transform='translateY('+d*5+'%) scale('+(1-shrink*d)+')';
-  card.style.opacity=1-.55*d;
- });
+ for(const b of bodies){
+  const angle=(b.i-progress)*2*Math.PI/cards.length;
+  const depth=(1+Math.cos(angle))/2;
+  b.x=w*(.5+.39*Math.sin(angle));
+  b.y=h*(.5+.31*Math.cos(angle));
+  b.size=Math.min(w*.215,h*.33)*(.38+.62*depth**5);
+  const hit=Math.max(44,b.size);
+  b.button.style.cssText+=';width:'+hit+'px;height:'+hit+'px;transform:translate('+(b.x-hit/2)+'px,'+(b.y-hit/2)+'px)';
+  cards[b.i].style.opacity=1-clamp(Math.abs(b.i-progress))*.94;
+ }
+ drawPlanets(performance.now());
  const index=Math.round(progress);
  if(index===current)return;
  current=index;
  count.textContent=String(index+1).padStart(2,'0')+' / 0'+cards.length;
  prev.disabled=index===0;
  next.disabled=index===last;
+ bodies.forEach(b=>b.button.setAttribute('aria-pressed',String(b.i===index)));
 }
 function measureRail(){
  step=0;
- catalogue.classList.toggle('pinned',mode.matches && CSS.supports('overflow','clip'));
+ catalogue.classList.toggle('pinned',moving.matches&&CSS.supports('overflow','clip'));
  catalogue.style.height='';
  rail.style.transform='';
- for(const card of cards){card.style.transform='';card.style.opacity=''}
+ for(const card of cards)card.style.opacity='';
  if(!catalogue.classList.contains('pinned'))return;
- if(orbit.scrollHeight>orbit.clientHeight+1 || orbit.firstElementChild.offsetTop<0){
-  catalogue.classList.remove('pinned');
-  return;
+ if(orbit.scrollHeight>orbit.clientHeight+1||orbit.firstElementChild.offsetTop<0){
+  catalogue.classList.remove('pinned');return;
  }
- shrink=parseFloat(getComputedStyle(cards[0]).getPropertyValue("--shrink"))||.17;
- pitch=cards[0].getBoundingClientRect().width+parseFloat(getComputedStyle(rail).columnGap);
- step=Math.round(Math.max(orbit.clientHeight*.68,pitch));
+ w=system.clientWidth;h=system.clientHeight;
+ pitch=cards[1].getBoundingClientRect().left-cards[0].getBoundingClientRect().left;
+ step=Math.round(Math.max(orbit.clientHeight*.72,pitch*.85));
  catalogue.style.height=orbit.offsetHeight+step*last+'px';
- positionRail();
+ positionRail();restart();
 }
 function seekCard(index,behavior){
  if(step)scrollTo({top:scrollY+catalogue.getBoundingClientRect().top+step*index,behavior});
@@ -126,6 +173,6 @@ rail.addEventListener('focusin',event=>{
 });
 addEventListener('scroll',()=>{if(step&&!frame)frame=requestAnimationFrame(positionRail)},{passive:true});
 addEventListener('resize',measureRail);
-mode.addEventListener('change',measureRail);
+moving.addEventListener('change',measureRail);
 document.fonts.ready.then(measureRail);
 measureRail();
