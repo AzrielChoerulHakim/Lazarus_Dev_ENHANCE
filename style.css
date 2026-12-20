@@ -90,3 +90,25 @@
 #projects:has(:focus-visible) .ticker{animation:none}
 @media(prefers-reduced-motion:reduce){.rolling{animation:none}#projects{overflow-x:auto}#projects [aria-hidden]{display:none}}
 #projects:not(:has(.rolling)){overflow-x:auto}
+
+/* Vertical document travel drives the horizontal catalogue. */
+.orbit-nav{display:none}
+.pinned .orbit{position:sticky;top:0;height:100svh;overflow:clip;display:flex;flex-direction:column;justify-content:center;gap:3svh;--size:min(70vw,94svh)}
+#directions.pinned .section-lead{display:block;padding:0;text-align:center}
+.pinned .section-lead :is(p,br){display:none}
+.pinned h2{font-size:min(5vw,7svh)}
+.pinned em{margin-left:.23em}
+.pinned .gallery{display:flex;gap:3vw;padding:0 calc((100% - var(--size))/2);will-change:transform}
+.pinned .gallery .specimen{flex:0 0 var(--size);max-width:none;min-width:0;transform-origin:center}
+.pinned .orbit-nav{display:flex;justify-content:center;align-items:center;gap:20px;font-variant-numeric:tabular-nums;font-size:.86rem;letter-spacing:.12em}
+.orbit-nav button{border:1px solid #ffffff50;background:transparent;width:46px;height:46px;border-radius:50%;cursor:pointer;font-size:22px}
+.orbit-nav button:disabled{opacity:.32;cursor:default}
+.orbit-nav button:enabled:hover{color:var(--pink);border-color:currentColor}
+@media(max-width:700px){
+ .pinned .orbit{--size:84vw;gap:5svh}
+ .pinned .section-lead br{display:block}
+ .pinned h2{font-size:11vw}
+ .pinned .gallery{gap:1vw}
+ .pinned .specimen{--shrink:.07}
+ .pinned .specimen-caption{flex-direction:column}
+}

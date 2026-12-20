@@ -70,3 +70,62 @@ function tick(){
 document.addEventListener('visibilitychange',tick);
 
 enable();
+
+const catalogue=document.querySelector('#directions');
+const orbit=catalogue.querySelector('.orbit');
+const rail=orbit.querySelector('.gallery');
+const cards=[...rail.children];
+const nav=document.createElement('div');
+nav.className='orbit-nav';
+nav.innerHTML='<button aria-label="Desain sebelumnya">←</button><span></span><button aria-label="Desain berikutnya">→</button>';
+orbit.append(nav);
+const [prev,count,next]=nav.children;
+const last=cards.length-1;
+let shrink=.17,step=0,pitch=0,current=-1,frame=0;
+function positionRail(){
+ frame=0;
+ if(!step)return;
+ const progress=clamp(-catalogue.getBoundingClientRect().top/(step*last))*last;
+ rail.style.transform='translate3d('+(-pitch*progress)+'px,0,0)';
+ cards.forEach((card,i)=>{
+  const d=Math.min(1,Math.abs(i-progress));
+  card.style.transform='translateY('+d*5+'%) scale('+(1-shrink*d)+')';
+  card.style.opacity=1-.55*d;
+ });
+ const index=Math.round(progress);
+ if(index===current)return;
+ current=index;
+ count.textContent=String(index+1).padStart(2,'0')+' / 0'+cards.length;
+ prev.disabled=index===0;
+ next.disabled=index===last;
+}
+function measureRail(){
+ step=0;
+ catalogue.classList.toggle('pinned',mode.matches && CSS.supports('overflow','clip'));
+ catalogue.style.height='';
+ rail.style.transform='';
+ for(const card of cards){card.style.transform='';card.style.opacity=''}
+ if(!catalogue.classList.contains('pinned'))return;
+ if(orbit.scrollHeight>orbit.clientHeight+1 || orbit.firstElementChild.offsetTop<0){
+  catalogue.classList.remove('pinned');
+  return;
+ }
+ shrink=parseFloat(getComputedStyle(cards[0]).getPropertyValue("--shrink"))||.17;
+ pitch=cards[0].getBoundingClientRect().width+parseFloat(getComputedStyle(rail).columnGap);
+ step=Math.round(Math.max(orbit.clientHeight*.68,pitch));
+ catalogue.style.height=orbit.offsetHeight+step*last+'px';
+ positionRail();
+}
+function seekCard(index,behavior){
+ if(step)scrollTo({top:scrollY+catalogue.getBoundingClientRect().top+step*index,behavior});
+}
+prev.onclick=()=>seekCard(current-1,'smooth');
+next.onclick=()=>seekCard(current+1,'smooth');
+rail.addEventListener('focusin',event=>{
+ if(event.target.matches(':focus-visible'))seekCard(cards.indexOf(event.target.closest('article')),'instant');
+});
+addEventListener('scroll',()=>{if(step&&!frame)frame=requestAnimationFrame(positionRail)},{passive:true});
+addEventListener('resize',measureRail);
+mode.addEventListener('change',measureRail);
+document.fonts.ready.then(measureRail);
+measureRail();
