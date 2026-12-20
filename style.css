@@ -72,3 +72,21 @@
 @media(max-width:760px){.mast{padding:6px 4%}.mast nav{display:none}.arrival{top:11%}.guide button{padding:0 7px;font-size:.8rem}.arrival h1{font-size:clamp(2.4rem,11vw,4rem)}}
 @media(max-width:360px){.guide{justify-content:center}.mast{gap:3px}.order{padding:0 4px}}
 @media(prefers-reduced-motion:reduce),(max-height:599px){.viewport{height:auto;min-height:0}.arrival{position:relative;inset:auto;padding:50px 10px}}
+.flying .sky{cursor:pointer}
+.caption a+a{margin-left:22px}
+#directions .section-lead{padding-top:clamp(32px,5vw,72px)}
+#projects{overflow:hidden;border-block:1px solid #ffffff24;padding:14px 0}
+.ticker{display:flex;width:max-content}
+#projects .project-row{display:flex;gap:0;padding:0}
+#projects .project-row a{display:flex;align-items:center;gap:16px;padding:0 36px 0 0}
+#projects .project-row img{width:104px;height:62px;border:0}
+#projects .project-row a div{display:block;padding:0}
+#projects .project-row h3{font-size:1.1rem;letter-spacing:-.03em}
+#projects .project-row span{font-size:.8rem}
+.rolling{animation:roll 34s linear infinite}
+@keyframes roll{to{transform:translateX(-25%)}}
+#projects:hover .ticker,#projects:active .ticker{animation-play-state:paused}
+#projects:has(:focus-visible){overflow-x:auto}
+#projects:has(:focus-visible) .ticker{animation:none}
+@media(prefers-reduced-motion:reduce){.rolling{animation:none}#projects{overflow-x:auto}#projects [aria-hidden]{display:none}}
+#projects:not(:has(.rolling)){overflow-x:auto}
