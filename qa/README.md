@@ -1,0 +1,4 @@
+# Verification — initial source prototype
+Executed locally: node --test tests/*.test.mjs; node --check main.js.
+Browser QA attempted via Playwright and /usr/bin/chromium, but Chromium binary /usr/lib/chromium/chromium is missing (exit 127) and no alternative local browser executable was found. No screenshots, visual approval, mobile fitness or performance score claimed. Full Design OS CLI gate blocked by actual Git checkout TLS certificate issue. Source only, not release ready.
+Manual evidence: local asset existence, deterministic scroll endpoints, hold and reversible state, official seven-link order, demonstration and published work linkage verified by tests. Live external destination status not tested. Full browser, physical-device, accessibility, type and 12-dimension anti-generic audit are required before production.
