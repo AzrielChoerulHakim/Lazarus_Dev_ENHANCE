@@ -1,17 +1,22 @@
+import {city} from './city.mjs';
 import {clamp,exhibitState} from './motion.mjs';
 const gallery=document.querySelector('.showroom'),journey=gallery.querySelector('.journey'),stage=gallery.querySelector('.stage'),items=[...gallery.querySelectorAll('.exhibit')],nav=gallery.querySelector('.stage-nav'),buttons=[...nav.querySelectorAll('button')];
-const spacious=matchMedia('(min-width: 761px) and (min-height: 650px) and (prefers-reduced-motion: no-preference)');
+city(document.querySelector('.hero'));
+const move=city(stage);
+const spacious=matchMedia('(min-width: 320px) and (min-height: 610px) and (prefers-reduced-motion: no-preference)');
 let queued=0,active=-1;
 function draw(){
- queued=0;if(!spacious.matches)return;
+ queued=0;if(!gallery.classList.contains("spatial"))return;
  const rect=journey.getBoundingClientRect(),p=clamp(-rect.top/Math.max(1,rect.height-stage.offsetHeight)),state=exhibitState(p,items.length);
- items.forEach((el,i)=>{const d=i-state.camera,abs=Math.abs(d);el.style.setProperty('--x',d*innerWidth*.69+'px');el.style.setProperty('--y',abs*34+'px');el.style.setProperty('--z',-abs*390+'px');el.style.setProperty('--rotation',clamp(d,-1,1)*-25+'deg');el.style.setProperty('--opacity',Math.max(0,1-abs*.65));});
+ move?.(state.camera);
+ stage.style.setProperty('--light',['#ff3996','#92caff','#ffb765','#ff96c4'][state.active]);
+ items.forEach((el,i)=>{const d=i-state.camera,abs=Math.abs(d);el.style.setProperty('--x',d*innerWidth*(innerWidth<761?.96:.79)+'px');el.style.setProperty('--y',abs*48+'px');el.style.setProperty('--z',-abs*(innerWidth<761?185:390)+'px');el.style.setProperty('--rotation',clamp(d,-1,1)*-25+'deg');el.style.setProperty('--opacity',Math.max(0,1-abs*.65));});
  if(active!==state.active){active=state.active;items.forEach((el,i)=>{el.classList.toggle('active',i===active);el.inert=i!==active;});buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===active)));}
 }
 function request(){if(!queued)queued=requestAnimationFrame(draw);}
-function sync(){gallery.classList.toggle('spatial',spacious.matches);nav.hidden=!spacious.matches;active=-1;if(spacious.matches)request();else items.forEach(el=>{el.inert=false;el.classList.remove('active');el.removeAttribute('style');});}
+function sync(){const enabled=spacious.matches&&parseFloat(getComputedStyle(document.documentElement).fontSize)<=18;gallery.classList.toggle("spatial",enabled);nav.hidden=!enabled;active=-1;if(enabled)request();else items.forEach(el=>{el.inert=false;el.classList.remove('active');el.removeAttribute('style');});}
 buttons.forEach((b,i)=>b.addEventListener('click',()=>{const top=scrollY+journey.getBoundingClientRect().top;scrollTo({top:top+i/(items.length-1)*(journey.offsetHeight-stage.offsetHeight),behavior:'smooth'});}));
-addEventListener('scroll',request,{passive:true});addEventListener('resize',request,{passive:true});spacious.addEventListener('change',sync);sync();
+addEventListener('scroll',request,{passive:true});addEventListener('resize',sync,{passive:true});spacious.addEventListener('change',sync);sync();
 // Original projected metallic ribbon mesh; no external runtime, no texture downloads.
 const canvas=document.querySelector('#ribbon'),ctx=canvas.getContext('2d'),obj=canvas.parentElement,reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let visible=true,raf=0,dirty=true;

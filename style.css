@@ -10,3 +10,43 @@
 @media(max-width:1000px){.specimen{grid-column:span 6}.specimen:last-child{grid-column:span 12;max-width:650px}.prices article{grid-template-columns:1fr 1fr}.hero h1{font-size:clamp(3rem,8vw,6rem)}}
 @media(max-width:760px){.mast{padding:10px var(--g);flex-wrap:wrap;gap:5px 12px}.brand{font-size:1.3rem}.brand img{width:32px;height:32px}.order{font-size:.82rem;padding:0 9px;min-height:44px}.mast nav{width:100%;order:3;justify-content:space-between;border-top:1px solid #ffffff15}.hero{grid-template-columns:1fr;min-height:auto;padding:44px var(--g) 95px;gap:0}.hero h1{font-size:clamp(2.9rem,10vw,4.7rem)}.hero p{margin:20px 0}.hero-actions{gap:16px}.hero-object{height:340px;max-height:78vw}.hero-footer{font-size:.78rem;flex-wrap:wrap;gap:4px}.section-lead{grid-template-columns:1fr;gap:16px;padding-top:75px}.section-lead h2{font-size:clamp(2.7rem,10vw,4.4rem)}.exhibit-list{gap:44px}.exhibit{grid-template-columns:1fr;gap:16px}.frame{padding:5px}.exhibit-copy h3{font-size:2.5rem}.project-row{grid-template-columns:1fr;gap:25px}.project-row a:nth-child(n){padding-top:0}.projects{margin-top:48px}.gallery{grid-template-columns:1fr;gap:34px}.gallery .specimen{grid-column:1;max-width:none}.specimen-caption{flex-wrap:wrap;gap:5px}.prices article{grid-template-columns:1fr;gap:7px}.prices strong{font-size:2.1rem}.process{grid-template-columns:1fr}.hero-object .plinth{bottom:9%}footer img{width:50px;height:50px;top:25px}footer{padding-top:90px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Night exhibition. Keep the original brand sculpture above the lit facades. */
+.city{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2}
+.hero .architecture,.spatial .room{background:linear-gradient(90deg,#09090bd9,transparent 82%),linear-gradient(#09090b55,transparent 64%,#09090b99);perspective:none}
+.architecture>*,.spatial .room>*{display:none}
+.hero-object{height:min(46vh,480px);align-self:start}
+.plinth{display:none}
+.towers{position:absolute;right:4%;bottom:26%;width:46%;height:40%;display:flex;align-items:flex-end;gap:1%;z-index:1;pointer-events:none;-webkit-box-reflect:below 3px linear-gradient(transparent 50%,#0006)}
+.towers i{width:13.4%;height:calc(29% + var(--n)*9%);display:flex;align-items:end;background:repeating-linear-gradient(#211622 0 6px,#78415d 7px,#100c17 9px);border:1px solid #ff90bd88;box-shadow:0 0 12px #ff39963b}
+.towers img{width:100%;border-top:2px solid var(--rose)}
+.hero-object{z-index:0}
+.stage:not(.city-enabled)>.city{display:none}
+.spatial .stage>.city{display:block}
+.spatial .room{background:linear-gradient(#09090b80,transparent 40%,#09090bda 86%,#09090b)}
+.spatial .frame{border:2px solid var(--light);box-shadow:0 0 22px color-mix(in srgb,var(--light) 45%,transparent),0 28px 64px #000a;grid-template-rows:minmax(0,1fr);background:#130f19}
+.spatial .frame.wedding{background:#eee1cd}
+.spatial .frame-base{background:var(--light);box-shadow:0 0 24px var(--light)}
+.spatial .exhibit{top:max(80px,10svh)}
+.spatial .frame{height:min(58svh,560px)}
+.spatial .exhibit-copy{padding:10px;background:linear-gradient(90deg,#09090bdd,#09090b88)}
+.spatial .exhibit-copy span{color:var(--white)}
+.spatial .stage-nav{top:12px}
+@media(max-width:760px){
+ .hero{padding-bottom:105px;background:#100c17}
+ .hero .architecture{background:linear-gradient(#09090bf2,#09090ba8 44%,transparent 72%,#09090be0)}
+ .hero-object{height:clamp(280px,42svh,410px);max-height:none;align-items:start}
+ .hero-object canvas{height:68%}
+ .hero .towers{width:88%;right:6%;height:19%;bottom:26%}
+ .hero-footer{color:white}
+ .spatial .journey{height:520svh}
+ .spatial .exhibit{width:89vw;top:16svh}
+ .spatial .frame{height:44svh;padding:5px;background:linear-gradient(145deg,#281b2a,#0a0811);-webkit-box-reflect:below 4px linear-gradient(transparent 75%,#0003)}
+ .spatial .frame img{height:auto;max-height:100%;object-fit:contain}
+ .spatial .exhibit-copy{position:relative;display:block;margin-top:16px;padding:10px 12px}
+ .spatial .exhibit-copy h3{font-size:clamp(1.85rem,8vw,2.8rem)}
+ .spatial .exhibit-copy span{font-size:.92rem}
+ .spatial .stage-nav{top:4svh;gap:0;width:94%;justify-content:space-evenly}
+ .stage-nav button{font-size:.86rem;padding:5px 8px}
+}
+@media(prefers-reduced-motion:reduce){.hero-object canvas{display:none!important}.hero-object .ribbon-fallback{display:block!important;width:40%}}
