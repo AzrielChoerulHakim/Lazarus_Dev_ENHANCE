@@ -103,22 +103,45 @@ for(let i=1;i<=145;i++){
 }
 const moving=matchMedia('(prefers-reduced-motion:no-preference) and (min-height:480px)');
 let step=0,pitch=0,current=-1,frame=0,w,h,paint,shown=false,clock;
+let lastDraw=-100,travel=0,zoom=0,raf=0;
 function drawPlanets(t){
- if(paint&&shown&&step)paint(bodies,w,h,t/1000);
+ if(!shown||!step||document.hidden)return;
+ // Perspective projection of a tilted orbit, with a bounded idle drift.
+ const drift=.062*Math.sin(t*.00045);
+ for(const b of bodies){
+  const angle=(b.i-travel)*2*Math.PI/cards.length+drift;
+  const z=Math.cos(angle),lens=1/(1-.38*z);
+  const focus=Math.exp(-11*(1-z));
+  b.x=w*(.5+.365*Math.sin(angle)*lens);
+  b.y=h*(.284+.267*z*lens);
+  b.size=Math.min(w*.46,h*.52)*lens*(.255+focus*(.235+.13*zoom));
+  b.depth=z;
+  const hit=Math.max(44,b.size);
+  const style=b.button.style;
+  style.width=style.height=hit+'px';
+  style.transform='translate('+(b.x-hit/2)+'px,'+(b.y-hit/2)+'px)';
+ }
+ if(paint&&t-lastDraw>=32){
+  lastDraw=t;
+  paint([...bodies].sort((a,b)=>a.depth-b.depth),w,h,t/1000);
+ }
 }
 function animate(t){
- if(!shown||!step||!paint||document.hidden)return;
+ if(!shown||!step||document.hidden)return;
  drawPlanets(t);
- clock=setTimeout(()=>requestAnimationFrame(animate),40);
+ clock=setTimeout(()=>{raf=requestAnimationFrame(animate)},paint?36:70);
 }
-function restart(){clearTimeout(clock);animate(performance.now())}
+function restart(){
+ clearTimeout(clock);cancelAnimationFrame(raf);
+ animate(performance.now());
+}
 new IntersectionObserver(([entry])=>{
  shown=entry.isIntersecting;
  restart();
 }).observe(system);
 document.addEventListener('visibilitychange',restart);
 canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
-import('./planets.js?v=solar2').then(({planets})=>{
+import('./planets.js?v=worlds3').then(({planets})=>{
  paint=planets(canvas);
  system.classList.add('gpu');
  restart();
@@ -126,18 +149,18 @@ import('./planets.js?v=solar2').then(({planets})=>{
 function positionRail(){
  frame=0;
  if(!step)return;
- const progress=clamp(-catalogue.getBoundingClientRect().top/(step*last))*last;
+ const raw=-catalogue.getBoundingClientRect().top/step;
+ const base=Math.floor(raw);
+ const linear=raw-base;
+ const u=clamp((linear-.09)/.82);
+ const progress=travel=Math.min(last,Math.max(0,base+u*u*(3-2*u)));
+ zoom=clamp(1+raw*1.6)*clamp(1+(last-raw)*1.6)*(.5+.5*Math.cos(progress*2*Math.PI));
  rail.style.transform='translate3d('+(-pitch*progress)+'px,0,0)';
- for(const b of bodies){
-  const angle=(b.i-progress)*2*Math.PI/cards.length;
-  const depth=(1+Math.cos(angle))/2;
-  b.x=w*(.5+.39*Math.sin(angle));
-  b.y=h*(.5+.31*Math.cos(angle));
-  b.size=Math.min(w*.215,h*.33)*(.38+.62*depth**5);
-  const hit=Math.max(44,b.size);
-  b.button.style.cssText+=';width:'+hit+'px;height:'+hit+'px;transform:translate('+(b.x-hit/2)+'px,'+(b.y-hit/2)+'px)';
-  cards[b.i].style.opacity=1-clamp(Math.abs(b.i-progress))*.94;
- }
+ cards.forEach((card,i)=>{
+  const distance=clamp(Math.abs(i-progress));
+  card.style.opacity=1-distance;
+  card.style.transform='scale('+(1-distance*.12)+')';
+ });
  drawPlanets(performance.now());
  const index=Math.round(progress);
  if(index===current)return;
@@ -152,7 +175,7 @@ function measureRail(){
  catalogue.classList.toggle('pinned',moving.matches&&CSS.supports('overflow','clip'));
  catalogue.style.height='';
  rail.style.transform='';
- for(const card of cards)card.style.opacity='';
+ for(const card of cards)card.style.opacity=card.style.transform='';
  if(!catalogue.classList.contains('pinned'))return;
  if(orbit.scrollHeight>orbit.clientHeight+1||orbit.firstElementChild.offsetTop<0){
   catalogue.classList.remove('pinned');return;
@@ -163,8 +186,24 @@ function measureRail(){
  catalogue.style.height=orbit.offsetHeight+step*last+'px';
  positionRail();restart();
 }
+let journey=0;
+function stopJourney(){cancelAnimationFrame(journey)}
+for(const event of ['wheel','touchstart','pointerdown','keydown','resize'])
+ addEventListener(event,stopJourney,{passive:true});
+moving.addEventListener('change',stopJourney);
 function seekCard(index,behavior){
- if(step)scrollTo({top:scrollY+catalogue.getBoundingClientRect().top+step*index,behavior});
+ stopJourney();
+ if(!step)return;
+ const from=scrollY,start=performance.now();
+ const duration=Math.min(1000,530+Math.abs(index-current)*105);
+ function move(now){
+  if(!step)return;
+  const u=behavior==='instant'?1:clamp((now-start)/duration);
+  const target=scrollY+catalogue.getBoundingClientRect().top+step*index;
+  scrollTo({top:from+(target-from)*u*u*(3-2*u),behavior:'instant'});
+  if(u<1)journey=requestAnimationFrame(move);
+ }
+ move(start);
 }
 prev.onclick=()=>seekCard(current-1,'smooth');
 next.onclick=()=>seekCard(current+1,'smooth');

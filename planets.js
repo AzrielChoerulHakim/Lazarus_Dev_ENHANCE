@@ -13,7 +13,7 @@ export function planets(canvas){
  void main(){uv=vertex;gl_Position=vec4(vertex,0.,1.);}`);
  shader(gl.FRAGMENT_SHADER,`precision highp float;
  varying vec2 uv;
- uniform vec3 tint;
+ uniform vec3 tint,lamp;
  uniform float id,time;
  float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -31,7 +31,9 @@ export function planets(canvas){
  }
  void main(){
   float tilt=.31*sin(id*3.8+1.);
-  vec2 p=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*uv*1.92;
+  mat2 spin=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+  vec3 sun=normalize(vec3(spin*lamp.xy,lamp.z));
+  vec2 p=spin*uv*1.92;
   float r=length(p),ring=length(p*vec2(1.,4.6));
   bool saturn=id==0.||id==6.;
   if(saturn && ring>1.16 && ring<1.84 && (p.y<0.||r>1.)){
@@ -40,18 +42,22 @@ export function planets(canvas){
    if(ring>1.52 && ring<1.57)a*=.15;
    gl_FragColor=vec4(mix(tint,vec3(1.),.55)*a,a);return;
   }
+  if(id==6.){
+   vec2 moon=vec2(1.57*cos(time*.34),.55*sin(time*.34));
+   if(length(p-moon)<.064 && (r>1.||moon.y<0.)){
+    gl_FragColor=vec4(vec3(.8,.89,1.)*(1.-length(p-moon)*7.),1.);return;
+   }
+  }
   if(r>1.){
-   float a=.38*exp(-9.*(r-1.))*max(0.,.65-p.x*.4+p.y*.4);
+   float a=(.52*exp(-22.*(r-1.))+.16*exp(-5.*(r-1.)))*max(0.,.42+dot(normalize(p),sun.xy)*.6);
    gl_FragColor=vec4(tint*a,a);return;
   }
   vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
   vec2 st=vec2(atan(n.x,n.z)+time*.085,asin(n.y))*3.+id*38.;
   float field=clouds(st);
-  float f=clouds(st*vec2(.7,6.)+field*1.9);
-  if(mod(id,2.)==1.)f=clouds(st*2.+field*3.);
-  vec3 rock=mix(tint*.26,tint*1.27,smoothstep(.17,.62,f));
-  rock=mix(rock,vec3(1.,.92,.84),smoothstep(.53,.79,f));
-  float light=max(0.,dot(n,normalize(vec3(-.75,.72,.45))));
+  vec3 rock=tint,emission=vec3(0.);
+  float incidence=dot(n,sun);
+  float light=.5*(incidence+sqrt(incidence*incidence+.016));
   // Surface coordinates follow the rotating sphere.
   vec2 q=st-id*38.;
   if(id==0.){
@@ -62,27 +68,36 @@ export function planets(canvas){
    if(q.y<hill)rock=vec3(.65,.57,.78);
    if(q.y<.53*cos(q.x*2.)-.69+field*.3)rock=vec3(.22,.55,.43);
    if(q.y<hill-1.82)rock=vec3(.94,.52,.31);
+   float crown=abs(fract(q.x*.96)-.5);
+   if(q.y>hill-.18 && q.y<hill+.38-crown*2.)rock=vec3(.08,.34,.23);
+   rock=mix(rock,vec3(1.),smoothstep(.61,.74,clouds(vec2(q.x*.82+time*.05,q.y*2.)))*smoothstep(.5,1.3,q.y));
    rock*=.84+.24*noise(q*56.);
   }else if(id==1.){
-   // Halfmile: monochrome halftone, red print registration.
-   float ink=step(length(fract(q*4.)-.5),.72*(1.-field));
-   rock=mix(vec3(.96,.9,.78),vec3(.055),ink);
-   if(abs(q.y-.24*q.x+floor(q.x/9.)*2.16)<.44)rock=vec3(.94,.06,.025);
+   // Basalt ridges and lava in the fissures.
+   float ridge=abs(clouds(q*1.8+field*2.)-.51);
+   rock=vec3(.14,.13,.15)+vec3(.65)*ridge+noise(q*44.)*.11;
+   emission=vec3(1.,.106,.023)*exp(-ridge*26.)+vec3(.83,.42,.1)*exp(-ridge*130.);
   }else if(id==2.){
-   // Ninth Meridian: night emulsion and thin violet meridians.
-   rock=mix(vec3(.07,.055,.12),tint,smoothstep(.32,.86,field));
-   rock+=.58*step(.957,fract(q.x*.86))+.68*step(.985,hash(floor(q*17.)));
+   float aurora=q.y-.7*sin(q.x*1.55)-.55*field-.45;
+   float veil=exp(-abs(aurora)*2.)*(.3+.7*noise(vec2(q.x*14.,time*.11)));
+   rock=mix(vec3(.055,.035,.145),tint,smoothstep(.35,.85,field));
+   emission=veil*mix(vec3(.45,.09,1.),vec3(.2,1.,.88),smoothstep(-.1,.5,aurora));
+   emission+=.64*step(.99,hash(floor(q*13.)));
   }else if(id==3.){
-   // Cullet: hard graphic shards in violet and acid yellow.
-   vec2 cell=fract(q*.49);
+   // Fractured amethyst with gold mineral seams.
+   vec2 tile=vec2(q.x+.42*q.y,q.y)*1.38;
+   vec2 cell=fract(tile);
    float cut=step(cell.x,cell.y);
-   rock=mix(vec3(.22,.045,.83),vec3(.53,.24,1.),cut);
-   if(fract((q.x+q.y)*.32)<.13)rock=vec3(1.,1.,.02);
+   float shard=hash(floor(tile)+cut*13.);
+   rock=mix(vec3(.12,.015,.48),vec3(.69,.35,1.),shard);
+   float vein=abs(cell.x-cell.y);
+   emission=vec3(.96,.82,.04)*smoothstep(.53,.66,shard)*(1.-smoothstep(.006,.049,vein));
+   rock+=.32*pow(max(0.,sin(shard*11.+n.x*2.+time*.33)),14.);
   }else if(id==4.){
    // MØDE: icy satin folds and a navy seam.
    float fold=sin(q.x*2.6+sin(q.y*1.6)+field);
    rock=mix(vec3(.06,.1,.27),vec3(.94,.97,1.),smoothstep(-1.,.41,fold));
-   rock+=.38*pow(max(0.,fold),12.);
+   rock+=.28*pow(max(0.,fold),12.)+.14*noise(q*85.);
   }else if(id==5.){
    // Pencil Sketch: drafting lines on aubergine tracing paper.
    vec2 iso=vec2(q.x*.866+q.y*.5,q.x*.866-q.y*.5);
@@ -97,7 +112,10 @@ export function planets(canvas){
    if(abs(grid.y)<.04)rock=vec3(.045,.08,.26);
    if(length(grid)<.12)rock=vec3(.14,.2,1.);
   }
-  vec3 c=rock*(.085+1.24*sqrt(light))+pow(1.-n.z,3.)*(tint+.22)*(.28+light);
+  float rim=pow(1.-n.z,2.8);
+  vec3 c=rock*(.19+.91*sqrt(light))+emission;
+  c+=rim*(tint+.18)*(.18+light)+vec3(.38,.055,.15)*light*light;
+  c+=.055*vec3(.51,.59,1.)*(1.-light);
   gl_FragColor=vec4(c,1.);
  }`);
  gl.linkProgram(program);
@@ -109,7 +127,7 @@ export function planets(canvas){
  const v=gl.getAttribLocation(program,'vertex');
  gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,2,gl.FLOAT,false,0,0);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
- const [id,time,tint]=['id','time','tint'].map(k=>gl.getUniformLocation(program,k));
+ const [id,time,tint,lamp]=['id','time','tint','lamp'].map(k=>gl.getUniformLocation(program,k));
  // Lazarus Dev brand ribbon, rendered inside the same context as the planets.
  const core=gl.createProgram();
  shader(gl.VERTEX_SHADER,`
@@ -175,10 +193,11 @@ export function planets(canvas){
   for(const {x,y,size,i,color} of bodies){
    const radius=size*.96;
    gl.viewport((x-radius)*d,(h-y-radius)*d,2*radius*d,2*radius*d);
+   gl.uniform3f(lamp,(w*.5-x)/w,(y-h*.284)/h,.19);
    gl.uniform1f(id,i);gl.uniform3fv(tint,color);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
-  const side=Math.min(w*.25,h*.35)*d;
-  gl.viewport((w*d-side)/2,(h*d-side)/2,side,side);
+  const side=Math.min(w*.205,h*.235)*d;
+  gl.viewport((w*d-side)/2,h*d*.716-side/2,side,side);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(core);
   gl.bindBuffer(gl.ARRAY_BUFFER,strip);
