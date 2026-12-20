@@ -8,10 +8,10 @@ const flight=document.querySelector('.flight'),sky=document.querySelector('.sky'
 const works=[...document.querySelectorAll('.exhibit')];
 const mode=matchMedia('(min-height:600px) and (prefers-reduced-motion:no-preference)');
 const clamp=x=>Math.max(0,Math.min(1,x));
-let render,active=-2,anim,handle;
+let initialFlight=true,render,active=-2,anim,handle;
 const controls=works.map((el,i)=>{
- const b=document.createElement('button');b.textContent=['Karya','CV','Usaha','Wedding'][i];
- b.onclick=()=>go(i+1);guide.querySelector('.steps').append(b);return b
+ const b=document.createElement('button');b.textContent=['Karya','CV','Usaha','Nikah'][i];
+ b.setAttribute('aria-label',b.textContent+' — '+el.querySelector('h3').textContent);b.onclick=()=>go(i+1);guide.querySelector('.steps').append(b);return b
 });
 const span=()=>flight.offsetHeight-sky.offsetHeight*(step?3:1);
 function go(n){
@@ -48,10 +48,12 @@ function draw(){
  render(v,Math.sin(Math.PI*t),lift);
  const fade=1-smooth(ascent*9);
  guide.style.opacity=fade;
- guide.inert=caption.inert=ascent>.11;
+ guide.inert=ascent>.11;
  sky.style.pointerEvents=ascent>0?'none':'';
  const i=Math.round(v)-1;
  arrival.style.opacity=clamp(1-v*2);caption.style.opacity=fade*clamp(1-Math.abs(v-i-1)*3);
+ caption.inert=guide.inert||Number(caption.style.opacity)<.35;
+ arrival.inert=Number(arrival.style.opacity)<.35;
  if(i!==active){
   active=i;arrival.hidden=i>=0;guide.hidden=caption.hidden=i<0;
   controls.forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));
@@ -62,13 +64,18 @@ function draw(){
  }
 }
 function request(){if(!handle)handle=requestAnimationFrame(draw)}
-function fallback(){document.body.classList.remove('flying');mist(-1);orbit.classList.remove('approach');arrival.hidden=false;arrival.style.opacity=1;guide.hidden=caption.hidden=true;active=-2;cancelAnimationFrame(anim)}
+function fallback(){document.body.classList.remove('flying');mist(-1);orbit.classList.remove('approach');arrival.hidden=arrival.inert=false;arrival.style.opacity=1;guide.hidden=caption.hidden=true;active=-2;cancelAnimationFrame(anim)}
 async function enable(){
- if(!mode.matches)return fallback();
+ if(!mode.matches||parseFloat(getComputedStyle(document.documentElement).fontSize)>23)return fallback();
  try{
-  if(!render)render=await (await import('./scene.js?v=ribbon5')).build(sky,works,request);
+  if(!render)render=await (await import('./scene.js?v=finish6')).build(sky,works,request);
   if(!mode.matches)return;
   document.body.classList.add('flying');measureRail();request();tick();
+  if(!initialFlight)return;
+  initialFlight=false;
+  if(location.hash==='#exhibits')go(1);
+  else if(['#directions','#projects','#price','#process'].includes(location.hash))
+   document.querySelector(location.hash).scrollIntoView();
  }catch(e){console.warn(e);fallback()}
 }
 sky.addEventListener('webglcontextlost',fallback,true);
@@ -97,6 +104,11 @@ const catalogue=document.querySelector('#directions');
 const orbit=catalogue.querySelector('.orbit');
 const rail=orbit.querySelector('.gallery');
 const cards=[...rail.children];
+for(const card of cards){
+ const name=card.querySelector('h3').textContent;
+ card.querySelector('.specimen-art').setAttribute('aria-label','Buka demo '+name);
+ card.querySelector('.specimen-caption a').setAttribute('aria-label','Pilih desain '+name);
+}
 const nav=document.createElement('div');
 nav.className='orbit-nav';
 nav.innerHTML='<button aria-label="Desain sebelumnya">←</button><span></span><button aria-label="Desain berikutnya">→</button>';
@@ -166,7 +178,7 @@ new IntersectionObserver(([entry])=>{
 }).observe(system);
 document.addEventListener('visibilitychange',restart);
 canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
-import('./planets.js?v=ribbon5').then(({planets})=>{
+import('./planets.js?v=finish6').then(({planets})=>{
  paint=planets(canvas);
  system.classList.add('gpu');
  restart();
@@ -202,6 +214,7 @@ function positionRail(){
  cards.forEach((card,i)=>{
   const distance=clamp(Math.abs(i-progress));
   card.style.opacity=1-distance;
+  card.style.pointerEvents=distance>.50?'none':'';
   card.style.transform='scale('+(1-distance*.12)+')';
  });
  drawPlanets(performance.now());
@@ -219,9 +232,9 @@ function measureRail(){
  catalogue.classList.toggle('pinned',moving.matches&&CSS.supports('overflow','clip'));
  catalogue.style.height='';
  rail.style.transform='';
- for(const card of cards)card.style.opacity=card.style.transform='';
+ for(const card of cards)card.style.opacity=card.style.transform=card.style.pointerEvents='';
  if(!catalogue.classList.contains('pinned'))return;
- if(orbit.scrollHeight>orbit.clientHeight+1||orbit.firstElementChild.offsetTop<0){
+ if(orbit.scrollHeight>orbit.clientHeight+1||orbit.firstElementChild.offsetTop<0||parseFloat(getComputedStyle(document.documentElement).fontSize)>23){
   catalogue.classList.remove('pinned');return;
  }
  w=system.clientWidth;h=system.clientHeight;
