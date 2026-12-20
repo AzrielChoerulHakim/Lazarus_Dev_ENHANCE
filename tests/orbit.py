@@ -27,4 +27,14 @@ with sync_playwright() as runner:
             page.wait_for_timeout(400)
         page.emulate_media(reduced_motion="reduce")
         expect(page.locator(".pinned")).to_have_count(0)
+        page.emulate_media(reduced_motion="no-preference")
+        expect(page.locator(".pinned")).to_have_count(1)
+        for distance in [1.2, 2.7, 0]:
+            page.evaluate("""d=>scrollTo(0,document.querySelector('#projects').offsetTop+
+                          (d-2.42)*innerHeight)""",distance)
+            expect(page.locator(".orbit-nav")).to_contain_text("07 / 07")
+            expect(page.locator(".departure")).to_have_count(int(distance>0))
+            if distance==2.7:
+                page.locator(".prices a").first.click(trial=True)
+        expect(page.locator(".system button").last).to_have_attribute("aria-pressed","true")
         page.close()

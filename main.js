@@ -66,7 +66,7 @@ function fallback(){document.body.classList.remove('flying');mist(-1);orbit.clas
 async function enable(){
  if(!mode.matches)return fallback();
  try{
-  if(!render)render=await (await import('./scene.js?v=ascent4')).build(sky,works,request);
+  if(!render)render=await (await import('./scene.js?v=ribbon5')).build(sky,works,request);
   if(!mode.matches)return;
   document.body.classList.add('flying');measureRail();request();tick();
  }catch(e){console.warn(e);fallback()}
@@ -125,7 +125,7 @@ for(let i=1;i<=145;i++){
 }
 const moving=matchMedia('(prefers-reduced-motion:no-preference) and (min-height:480px)');
 let step=0,pitch=0,current=-1,frame=0,w,h,paint,shown=false,clock;
-let approach=0,fieldW,fieldH,left,topPad;
+let push=0,dock=0,approach=0,fieldW,fieldH,left,topPad;
 let lastDraw=-100,travel=0,zoom=0,raf=0;
 function drawPlanets(t){
  if(!shown||!step||document.hidden)return;
@@ -148,13 +148,13 @@ function drawPlanets(t){
  if(paint&&t-lastDraw>=32){
   lastDraw=t;
   paint([...bodies].sort((a,b)=>a.depth-b.depth),w,h,t/1000,
-    {fieldW,fieldH,left,topPad,approach,city:captured?portrait:null});
+    {fieldW,fieldH,left,topPad,approach,push,dock,city:captured?portrait:null});
  }
 }
 function animate(t){
  if(!shown||!step||document.hidden)return;
  drawPlanets(t);
- clock=setTimeout(()=>{raf=requestAnimationFrame(animate)},paint?36:70);
+ clock=setTimeout(()=>{raf=requestAnimationFrame(animate)},dock===1?66:paint?36:70);
 }
 function restart(){
  clearTimeout(clock);cancelAnimationFrame(raf);
@@ -166,7 +166,7 @@ new IntersectionObserver(([entry])=>{
 }).observe(system);
 document.addEventListener('visibilitychange',restart);
 canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
-import('./planets.js?v=ascent4').then(({planets})=>{
+import('./planets.js?v=ribbon5').then(({planets})=>{
  paint=planets(canvas);
  system.classList.add('gpu');
  restart();
@@ -182,6 +182,17 @@ function positionRail(){
  orbit.style.setProperty('--entry',smooth((ascent-.85)/.14));
  if(!step)return;
  const raw=-catalogue.getBoundingClientRect().top/step;
+ // Keep the last preview readable before moving through the orbit.
+ const distance=(raw-last)*step/fieldH;
+ const leaving=distance>.12;
+ push=smooth((distance-.12)/1.18);
+ dock=smooth((distance-1.17)/.96);
+ orbit.classList.toggle('departure',leaving);
+ orbit.inert=arriving||leaving;
+ orbit.style.setProperty('--copy',1-smooth((distance-.12)/.36));
+ orbit.style.setProperty('--light',1-.73*dock);
+ orbit.style.setProperty('--dust',1-.74*dock);
+ orbit.style.setProperty('--grow',1+push*3);
  const base=Math.floor(raw);
  const linear=raw-base;
  const u=clamp((linear-.09)/.82);
@@ -204,7 +215,7 @@ function positionRail(){
 }
 function measureRail(){
  step=0;
- orbit.classList.remove('approach');orbit.inert=false;mist(-1);
+ orbit.classList.remove('approach','departure');push=dock=0;orbit.inert=false;mist(-1);
  catalogue.classList.toggle('pinned',moving.matches&&CSS.supports('overflow','clip'));
  catalogue.style.height='';
  rail.style.transform='';
@@ -220,7 +231,7 @@ function measureRail(){
   canvas.style.setProperty('--field-'+name,value+'px');
  pitch=cards[1].getBoundingClientRect().left-cards[0].getBoundingClientRect().left;
  step=Math.round(Math.max(orbit.clientHeight*.72,pitch*.85));
- catalogue.style.height=orbit.offsetHeight+step*last+'px';
+ catalogue.style.height=Math.round(2.42*fieldH)+step*last+'px';
  positionRail();restart();
 }
 let journey=0;

@@ -14,7 +14,7 @@ export function planets(canvas){
  shader(gl.FRAGMENT_SHADER,`precision highp float;
  varying vec2 uv;
  uniform vec3 tint,lamp;
- uniform float id,time,hasCity;
+ uniform float id,time,hasCity,visibility;
  uniform sampler2D city;
  float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -30,7 +30,7 @@ export function planets(canvas){
   for(int i=0;i<5;i++){s+=amp*noise(p);p=mat2(1.7,1.2,-1.2,1.7)*p+11.;amp*=.51;}
   return s;
  }
- void main(){
+ void surfaceColor(){
   float tilt=.31*sin(id*3.8+1.);
   mat2 spin=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
   vec3 sun=normalize(vec3(spin*lamp.xy,lamp.z));
@@ -123,6 +123,10 @@ export function planets(canvas){
    c=mix(c,skyline*1.45+vec3(.1,.04,.085),hasCity*.96*(1.-smoothstep(.24,.50,length(district))));
   }
   gl_FragColor=vec4(c,1.);
+ }
+ void main(){
+  surfaceColor();
+  gl_FragColor*=visibility;
  }`);
  gl.linkProgram(program);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
@@ -186,6 +190,7 @@ export function planets(canvas){
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
  const uv=gl.getAttribLocation(core,'uv'),phase=gl.getUniformLocation(core,'time');
  gl.enableVertexAttribArray(uv);
+ const visibility=gl.getUniformLocation(program,'visibility');
  const hasCity=gl.getUniformLocation(program,'hasCity');
  const district=gl.createTexture();
  gl.bindTexture(gl.TEXTURE_2D,district);
@@ -193,7 +198,7 @@ export function planets(canvas){
  for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
  let uploaded=false;
- return (bodies,w,h,t,{fieldW,fieldH,left,topPad,approach,city})=>{
+ return (bodies,w,h,t,{fieldW,fieldH,left,topPad,approach,push,dock,city})=>{
   const d=Math.min(devicePixelRatio,1.6);
   if(canvas.width!==Math.round(fieldW*d)||canvas.height!==Math.round(fieldH*d)){
    canvas.width=Math.round(fieldW*d);canvas.height=Math.round(fieldH*d);
@@ -208,13 +213,14 @@ export function planets(canvas){
   gl.vertexAttribPointer(v,2,gl.FLOAT,false,0,0);
   gl.disable(gl.DEPTH_TEST);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(time,t);
+  gl.uniform1f(visibility,1-.89*push);
   const origin=bodies.find(b=>b.i===0);
   const scale=Math.pow(Math.min(3200/d,Math.max(fieldW,fieldH)*1.9)/origin.size,approach);
   const px=x=>left+x+(scale-1)*(x-origin.x)+approach*(fieldW*.5-left-origin.x);
   const py=y=>topPad+y+(scale-1)*(y-origin.y)+approach*(fieldH*.5-topPad-origin.y+origin.size*scale*.075);
   for(const {x,y,size,i,color} of bodies){
-   const radius=size*scale*.96;
-   const cx=px(x),cy=py(y);
+   const radius=size*scale*.96*(1-.51*push);
+   const cx=px(x)+push*(x-w*.5)*.16,cy=py(y)+push*(y-h*.284)*.32;
    if(cx+radius<0||cy+radius<0||cx-radius>fieldW||cy-radius>fieldH)continue;
    gl.viewport((cx-radius)*d,(fieldH-cy-radius)*d,2*radius*d,2*radius*d);
    gl.uniform3f(lamp,(w*.5-x)/w,(y-h*.284)/h,.19);
@@ -222,8 +228,14 @@ export function planets(canvas){
   }
   const side=Math.min(w*.205,h*.235)*d;
   if(approach>.48)return;
-  const span=side*Math.max(0,1-approach/.48);
-  gl.viewport(px(w*.5)*d-span/2,(fieldH-py(h*.284))*d-span/2,span,span);
+  // The same mesh, clock and lighting continue into the service sections.
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const close=Math.min(fieldW*1.04,fieldH*.96)*d;
+  const ambient=Math.min(fieldW*1.17,fieldH*1.05)*d;
+  const span=mix(mix(side,close,push),ambient,dock)*Math.max(0,1-approach/.48);
+  const centerX=mix(px(w*.5),fieldW*.5,push)+dock*fieldW*(fieldW<701?.39:.31);
+  const centerY=mix(py(h*.284),fieldH*.49,push)-dock*fieldH*.06;
+  gl.viewport(centerX*d-span/2,(fieldH-centerY)*d-span/2,span,span);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(core);
   gl.bindBuffer(gl.ARRAY_BUFFER,strip);

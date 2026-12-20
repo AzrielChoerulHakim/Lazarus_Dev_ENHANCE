@@ -146,3 +146,19 @@
 .pinned .specimen-caption a:hover{color:white}
 .pinned .system button:focus-visible{outline:2px dashed #ffbed9}
 
+
+/* The orbit becomes the fixed studio backdrop after the last world. */
+.pinned .orbit.departure{position:fixed;inset:0;z-index:0;pointer-events:none}
+.departure :is(.section-lead,.gallery,.orbit-nav){opacity:var(--copy)}
+.departure .system canvas{opacity:var(--light)}
+.departure .system:not(.gpu) img{transform:translate(-50%,-50%) scale(var(--grow));opacity:var(--light)}
+.departure .system button{opacity:var(--copy)}
+.pinned ~ :is(#projects,.price,.process),body:has(.pinned) footer{position:relative;z-index:1}
+.pinned ~ #projects{background:#0b090edb}
+.pinned ~ .price{background:linear-gradient(100deg,#09090bf5 4%,#09090bb8 51%,#09090b22)}
+.pinned ~ .process{background:#100c11c9}
+body:has(.pinned) footer{background:linear-gradient(90deg,#09090be6,transparent)}
+body:has(.pinned) footer img{display:none}
+@media(max-width:700px){
+ .pinned ~ .price{background:linear-gradient(90deg,#09090bf5,#09090b66)}
+}
