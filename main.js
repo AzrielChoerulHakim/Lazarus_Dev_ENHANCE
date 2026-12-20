@@ -1,3 +1,9 @@
+import {mist} from './ascent.js';
+const smooth=x=>clamp(x)**2*(3-2*clamp(x));
+const bridge=()=>document.body.classList.contains('flying')&&step ? 1-catalogue.getBoundingClientRect().top/(3*orbit.offsetHeight) : -1;
+const portrait=document.createElement('canvas');
+portrait.width=portrait.height=384;
+let captured=false;
 const flight=document.querySelector('.flight'),sky=document.querySelector('.sky'),arrival=document.querySelector('.arrival'),guide=document.querySelector('.guide'),caption=document.querySelector('.caption');
 const works=[...document.querySelectorAll('.exhibit')];
 const mode=matchMedia('(min-height:600px) and (prefers-reduced-motion:no-preference)');
@@ -7,7 +13,7 @@ const controls=works.map((el,i)=>{
  const b=document.createElement('button');b.textContent=['Karya','CV','Usaha','Wedding'][i];
  b.onclick=()=>go(i+1);guide.querySelector('.steps').append(b);return b
 });
-const span=()=>flight.offsetHeight-sky.offsetHeight;
+const span=()=>flight.offsetHeight-sky.offsetHeight*(step?3:1);
 function go(n){
  const from=scrollY,to=flight.offsetTop+span()*n/4,start=performance.now();
  cancelAnimationFrame(anim);
@@ -23,12 +29,29 @@ for(const link of document.querySelectorAll('[href="#exhibits"]'))link.onclick=e
 for(const event of ['wheel','touchstart','keydown'])addEventListener(event,()=>cancelAnimationFrame(anim),{passive:true});
 function draw(){
  handle=0;if(!document.body.classList.contains('flying'))return;
+ const ascent=bridge();
+ if(!captured&&ascent>.31&&ascent<1){
+  // Capture the same aerial frame even when a fling skips the cloud deck.
+  render(4,0,.93);
+  const city=sky.querySelector('canvas');
+  if(city){
+   const size=Math.min(city.width,city.height);
+   portrait.getContext('2d').drawImage(city,(city.width-size)/2,(city.height-size)/2,size,size,0,0,384,384);
+   captured=true;
+  }
+ }
+ if(ascent>.51)return;
  if(flight.getBoundingClientRect().bottom<=0)return;
  const p=clamp((scrollY-flight.offsetTop)/span())*4;
  const k=Math.floor(p),f=clamp((p-k-.19)/.62),t=f*f*(3-2*f),v=k+t;
- render(v,Math.sin(Math.PI*t));
+ const lift=clamp(ascent/.395);
+ render(v,Math.sin(Math.PI*t),lift);
+ const fade=1-smooth(ascent*9);
+ guide.style.opacity=fade;
+ guide.inert=caption.inert=ascent>.11;
+ sky.style.pointerEvents=ascent>0?'none':'';
  const i=Math.round(v)-1;
- arrival.style.opacity=clamp(1-v*2);caption.style.opacity=clamp(1-Math.abs(v-i-1)*3);
+ arrival.style.opacity=clamp(1-v*2);caption.style.opacity=fade*clamp(1-Math.abs(v-i-1)*3);
  if(i!==active){
   active=i;arrival.hidden=i>=0;guide.hidden=caption.hidden=i<0;
   controls.forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));
@@ -39,13 +62,13 @@ function draw(){
  }
 }
 function request(){if(!handle)handle=requestAnimationFrame(draw)}
-function fallback(){document.body.classList.remove('flying');arrival.hidden=false;arrival.style.opacity=1;guide.hidden=caption.hidden=true;active=-2;cancelAnimationFrame(anim)}
+function fallback(){document.body.classList.remove('flying');mist(-1);orbit.classList.remove('approach');arrival.hidden=false;arrival.style.opacity=1;guide.hidden=caption.hidden=true;active=-2;cancelAnimationFrame(anim)}
 async function enable(){
  if(!mode.matches)return fallback();
  try{
-  if(!render)render=await (await import('./scene.js')).build(sky,works,request);
+  if(!render)render=await (await import('./scene.js?v=ascent4')).build(sky,works,request);
   if(!mode.matches)return;
-  document.body.classList.add('flying');request();tick();
+  document.body.classList.add('flying');measureRail();request();tick();
  }catch(e){console.warn(e);fallback()}
 }
 sky.addEventListener('webglcontextlost',fallback,true);
@@ -69,7 +92,6 @@ function tick(){
 }
 document.addEventListener('visibilitychange',tick);
 
-enable();
 
 const catalogue=document.querySelector('#directions');
 const orbit=catalogue.querySelector('.orbit');
@@ -103,17 +125,19 @@ for(let i=1;i<=145;i++){
 }
 const moving=matchMedia('(prefers-reduced-motion:no-preference) and (min-height:480px)');
 let step=0,pitch=0,current=-1,frame=0,w,h,paint,shown=false,clock;
+let approach=0,fieldW,fieldH,left,topPad;
 let lastDraw=-100,travel=0,zoom=0,raf=0;
 function drawPlanets(t){
  if(!shown||!step||document.hidden)return;
  // Perspective projection of a tilted orbit, with a bounded idle drift.
- const drift=.062*Math.sin(t*.00045);
+ const drift=.077*Math.sin(t*.00045)*(1-approach);
  for(const b of bodies){
   const angle=(b.i-travel)*2*Math.PI/cards.length+drift;
   const z=Math.cos(angle),lens=1/(1-.38*z);
   const focus=Math.exp(-11*(1-z));
-  b.x=w*(.5+.365*Math.sin(angle)*lens);
-  b.y=h*(.284+.267*z*lens);
+  const incline=Math.sin(angle)*(.085+.033*Math.sin(t*.00027));
+  b.x=w*(.5+.355*Math.sin(angle)*lens*(1+.056*Math.cos(2*angle+b.i)));
+  b.y=h*(.284+.267*z*lens+incline+.044*Math.sin(t*.0006+b.i*2)*(1-focus));
   b.size=Math.min(w*.46,h*.52)*lens*(.255+focus*(.235+.13*zoom));
   b.depth=z;
   const hit=Math.max(44,b.size);
@@ -123,7 +147,8 @@ function drawPlanets(t){
  }
  if(paint&&t-lastDraw>=32){
   lastDraw=t;
-  paint([...bodies].sort((a,b)=>a.depth-b.depth),w,h,t/1000);
+  paint([...bodies].sort((a,b)=>a.depth-b.depth),w,h,t/1000,
+    {fieldW,fieldH,left,topPad,approach,city:captured?portrait:null});
  }
 }
 function animate(t){
@@ -141,20 +166,27 @@ new IntersectionObserver(([entry])=>{
 }).observe(system);
 document.addEventListener('visibilitychange',restart);
 canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
-import('./planets.js?v=worlds3').then(({planets})=>{
+import('./planets.js?v=ascent4').then(({planets})=>{
  paint=planets(canvas);
  system.classList.add('gpu');
  restart();
 }).catch(e=>console.warn(e));
 function positionRail(){
  frame=0;
+ const ascent=bridge();
+ mist(ascent);
+ const arriving=ascent>=.49&&ascent<1;
+ orbit.classList.toggle('approach',arriving);
+ orbit.inert=arriving;
+ approach=arriving?1-smooth((ascent-.50)/.48):0;
+ orbit.style.setProperty('--entry',smooth((ascent-.85)/.14));
  if(!step)return;
  const raw=-catalogue.getBoundingClientRect().top/step;
  const base=Math.floor(raw);
  const linear=raw-base;
  const u=clamp((linear-.09)/.82);
  const progress=travel=Math.min(last,Math.max(0,base+u*u*(3-2*u)));
- zoom=clamp(1+raw*1.6)*clamp(1+(last-raw)*1.6)*(.5+.5*Math.cos(progress*2*Math.PI));
+ zoom=(arriving?1:clamp(1+raw*1.6))*clamp(1+(last-raw)*1.6)*(.5+.5*Math.cos(progress*2*Math.PI));
  rail.style.transform='translate3d('+(-pitch*progress)+'px,0,0)';
  cards.forEach((card,i)=>{
   const distance=clamp(Math.abs(i-progress));
@@ -172,6 +204,7 @@ function positionRail(){
 }
 function measureRail(){
  step=0;
+ orbit.classList.remove('approach');orbit.inert=false;mist(-1);
  catalogue.classList.toggle('pinned',moving.matches&&CSS.supports('overflow','clip'));
  catalogue.style.height='';
  rail.style.transform='';
@@ -181,6 +214,10 @@ function measureRail(){
   catalogue.classList.remove('pinned');return;
  }
  w=system.clientWidth;h=system.clientHeight;
+ fieldW=orbit.clientWidth;fieldH=orbit.clientHeight;
+ left=system.offsetLeft;topPad=system.offsetTop;
+ for(const [name,value] of Object.entries({w:fieldW,h:fieldH,x:-left,y:-topPad}))
+  canvas.style.setProperty('--field-'+name,value+'px');
  pitch=cards[1].getBoundingClientRect().left-cards[0].getBoundingClientRect().left;
  step=Math.round(Math.max(orbit.clientHeight*.72,pitch*.85));
  catalogue.style.height=orbit.offsetHeight+step*last+'px';
@@ -215,3 +252,5 @@ addEventListener('resize',measureRail);
 moving.addEventListener('change',measureRail);
 document.fonts.ready.then(measureRail);
 measureRail();
+
+enable();

@@ -1,1 +1,13 @@
-{"project":"Lazarus_Dev_ENHANCE","dominant":"spatial-zoom-transit","supporting":"sticky-evidence-exchange","state":"continuous native scroll progress, nearest project index; user navigation scrolls to the corresponding chapter","fallback":{"mobile":"spatial above 610px height, linear on short screens and enlarged text","reducedMotion":"linear full exhibits","noJs":"linear full exhibits"},"rejected":"autoplay carousel, scroll hijacking, infinite camera zoom","release":"not yet certified"}
+{
+  "project": "Lazarus_Dev_ENHANCE",
+  "dominant": "spatial-zoom-transit",
+  "supporting": "sticky-evidence-exchange",
+  "state": "Native scroll drives four waterfront stops, a three-viewport ascent through clouds into Storybook and seven projected worlds. The selected world stays stable during idle drift. Keyboard focus and taps seek the same scroll coordinates.",
+  "fallback": {
+    "mobile": "Flight from 600px height with WebGL. Orbit from 480px where content fits. Shorter screens use linear cards.",
+    "reducedMotion": "linear full exhibits",
+    "noJs": "linear full exhibits"
+  },
+  "rejected": "autoplay carousel, scroll hijacking, infinite camera zoom",
+  "release": "not yet certified"
+}

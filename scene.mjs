@@ -93,13 +93,22 @@ export async function build(host,works,request){
  let width,height;
  function resize(){width=host.clientWidth;height=host.clientHeight;renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setSize(width,height,false);cam.aspect=width/height;cam.updateProjectionMatrix();request()}
  new ResizeObserver(resize).observe(host);resize();
- return (v,burst)=>{
+ return (v,burst,lift=0)=>{
   const d=Math.max(24,35/cam.aspect),zoom=Math.max(7.4,7.15/cam.aspect);
   const stops=[{x:0,y:6,z:d,aim:6+d*.085},...signs.map(s=>({...s,z:s.z+zoom,aim:s.y-.055*zoom}))];
   const pulse=Math.pow(Math.max(0,Math.sin(Math.PI*6*v)),4); signs.forEach(s=>s.neon.color.setHex(colors[signs.indexOf(s)]).multiplyScalar(1+2*pulse));
   const i=Math.floor(v),a=stops[i],b=stops[Math.min(4,i+1)],mix=k=>a[k]+(b[k]-a[k])*(v-i);
   cam.position.set(mix('x')+burst*1.2,mix('y')+burst*2.7,mix('z')+burst*(i?6:0));
   cam.lookAt(mix('x'),mix('aim'),0);cam.rotateZ(burst*(i%2?-.105:.105));
+  // Climb above the highest roof before crossing the waterfront.
+  if(lift){
+   const u=lift*lift*(3-2*lift);
+   cam.position.x*=1-u;
+   cam.position.y+=137*u;
+   cam.position.z+=18*Math.sin(u*Math.PI)-u*28;
+   cam.lookAt(mix('x')*(1-u),mix('aim')*(1-u)+u*5,-40*u);
+   cam.rotateZ(-.17*Math.sin(Math.PI*u));
+  }
   cam.fov=48+burst*10;cam.updateProjectionMatrix();
   world.fog.density=.006+.002*Math.max(0,1-v);
   const time=performance.now()/1000;
@@ -118,7 +127,7 @@ export async function build(host,works,request){
    rain[i+1]=y;rain[i+4]=y-.15-burst*.85
   }
   coords.needsUpdate=true;
-  streaks.position.y=-v*1.5;streaks.material.opacity=.21+.35*burst;
+  streaks.position.y=-v*1.5;streaks.material.opacity=(.21+.35*burst)*(1-lift);
   renderer.render(world,cam)
  }
 }

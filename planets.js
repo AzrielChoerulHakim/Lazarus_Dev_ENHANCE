@@ -14,7 +14,8 @@ export function planets(canvas){
  shader(gl.FRAGMENT_SHADER,`precision highp float;
  varying vec2 uv;
  uniform vec3 tint,lamp;
- uniform float id,time;
+ uniform float id,time,hasCity;
+ uniform sampler2D city;
  float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
   a+=dot(a,a.yzx+33.33);
@@ -116,6 +117,11 @@ export function planets(canvas){
   vec3 c=rock*(.19+.91*sqrt(light))+emission;
   c+=rim*(tint+.18)*(.18+light)+vec3(.38,.055,.15)*light*light;
   c+=.055*vec3(.51,.59,1.)*(1.-light);
+  if(id==0. && hasCity>.001){
+   vec2 district=(uv*1.92-vec2(0.,.15))*1.55;
+   vec3 skyline=texture2D(city,vec2(.5)+district*vec2(1.,-1.)).rgb;
+   c=mix(c,skyline*1.45+vec3(.1,.04,.085),hasCity*.96*(1.-smoothstep(.24,.50,length(district))));
+  }
   gl_FragColor=vec4(c,1.);
  }`);
  gl.linkProgram(program);
@@ -180,24 +186,44 @@ export function planets(canvas){
  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(points),gl.STATIC_DRAW);
  const uv=gl.getAttribLocation(core,'uv'),phase=gl.getUniformLocation(core,'time');
  gl.enableVertexAttribArray(uv);
- return (bodies,w,h,t)=>{
+ const hasCity=gl.getUniformLocation(program,'hasCity');
+ const district=gl.createTexture();
+ gl.bindTexture(gl.TEXTURE_2D,district);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+ let uploaded=false;
+ return (bodies,w,h,t,{fieldW,fieldH,left,topPad,approach,city})=>{
   const d=Math.min(devicePixelRatio,1.6);
-  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
-   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+  if(canvas.width!==Math.round(fieldW*d)||canvas.height!==Math.round(fieldH*d)){
+   canvas.width=Math.round(fieldW*d);canvas.height=Math.round(fieldH*d);
   }
   gl.useProgram(program);
+  if(city&&!uploaded){
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,city);
+   uploaded=true;
+  }
+  gl.uniform1f(hasCity,uploaded?Math.min(1,approach*2.3):0);
   gl.bindBuffer(gl.ARRAY_BUFFER,quad);
   gl.vertexAttribPointer(v,2,gl.FLOAT,false,0,0);
   gl.disable(gl.DEPTH_TEST);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(time,t);
+  const origin=bodies.find(b=>b.i===0);
+  const scale=Math.pow(Math.min(3200/d,Math.max(fieldW,fieldH)*1.9)/origin.size,approach);
+  const px=x=>left+x+(scale-1)*(x-origin.x)+approach*(fieldW*.5-left-origin.x);
+  const py=y=>topPad+y+(scale-1)*(y-origin.y)+approach*(fieldH*.5-topPad-origin.y+origin.size*scale*.075);
   for(const {x,y,size,i,color} of bodies){
-   const radius=size*.96;
-   gl.viewport((x-radius)*d,(h-y-radius)*d,2*radius*d,2*radius*d);
+   const radius=size*scale*.96;
+   const cx=px(x),cy=py(y);
+   if(cx+radius<0||cy+radius<0||cx-radius>fieldW||cy-radius>fieldH)continue;
+   gl.viewport((cx-radius)*d,(fieldH-cy-radius)*d,2*radius*d,2*radius*d);
    gl.uniform3f(lamp,(w*.5-x)/w,(y-h*.284)/h,.19);
    gl.uniform1f(id,i);gl.uniform3fv(tint,color);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   }
   const side=Math.min(w*.205,h*.235)*d;
-  gl.viewport((w*d-side)/2,h*d*.716-side/2,side,side);
+  if(approach>.48)return;
+  const span=side*Math.max(0,1-approach/.48);
+  gl.viewport(px(w*.5)*d-span/2,(fieldH-py(h*.284))*d-span/2,span,span);
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(core);
   gl.bindBuffer(gl.ARRAY_BUFFER,strip);

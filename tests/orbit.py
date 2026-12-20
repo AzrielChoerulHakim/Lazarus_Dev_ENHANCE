@@ -7,7 +7,7 @@ with sync_playwright() as runner:
         args=["--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader"])
     for gpu in [True, False]:
         page = browser.new_page(viewport={"width":390, "height":844}, is_mobile=True, has_touch=True)
-        page.route("**/scene.js", lambda route: route.abort())
+        page.route("**/scene.js*", lambda route: route.abort())
         if not gpu:
             page.route("**/planets.js*", lambda route: route.abort())
         page.goto("http://localhost:8793")
