@@ -75,6 +75,24 @@ function draw(){
 function request(){if(!handle)handle=requestAnimationFrame(draw)}
 function fallback(){clearTimeout(timer);document.body.classList.remove('flying');mist(-1);orbit.classList.remove('approach');arrival.hidden=arrival.inert=false;arrival.style.opacity=1;guide.hidden=caption.hidden=true;active=-2;cancelAnimationFrame(anim)}
 const root=document.documentElement;
+// Browser controls can resize the visible area before dvh catches up.
+// Leave pinch zoom to the browser and keep camera travel in small viewport units.
+const visualArea=window.visualViewport;
+if(visualArea){
+ let lastHeight=0;
+ function syncViewport(){
+  if(Math.abs(visualArea.scale-1)>.01||visualArea.height<=0)return;
+  const height=Math.round(visualArea.height+visualArea.offsetTop);
+  if(height===lastHeight)return;
+  lastHeight=height;
+  root.style.setProperty('--visible-edge',height+'px');
+ }
+ visualArea.addEventListener('resize',syncViewport,{passive:true});
+ visualArea.addEventListener('scroll',syncViewport,{passive:true});
+ addEventListener('resize',syncViewport,{passive:true});
+ addEventListener('pageshow',syncViewport);
+ syncViewport();
+}
 let building;
 function reveal(){
  if(root.classList.contains('booting')){

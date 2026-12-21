@@ -54,7 +54,7 @@
 .viewport{height:calc(100svh - 80px);min-height:490px;position:relative;overflow:hidden;isolation:isolate}
 .sky,.sky canvas,.sky:after{position:absolute;inset:0;width:100%;height:100%}
 .sky{z-index:-1;background:radial-gradient(ellipse at center,#5d2b52,#0a0712)}
-.sky:after{content:"";background:linear-gradient(#09051066,transparent 42%,transparent 63%,#08050dc9),radial-gradient(ellipse,transparent 48%,#09051165);pointer-events:none}
+.sky:after{content:"";background:linear-gradient(#09051066,transparent 42%,transparent 63%,#08050d85),radial-gradient(ellipse,transparent 48%,#09051165);pointer-events:none}
 .arrival{position:absolute;inset:7% 4% auto;text-align:center;text-shadow:0 3px 26px #120711}
 .arrival h1{font-size:clamp(2.65rem,min(10vw,10vh),8rem);font-weight:800;letter-spacing:-.075em}
 .arrival a{margin-top:1.3rem;text-shadow:none;background:#fff1f8}
@@ -72,8 +72,12 @@
 @media(max-width:760px){.mast{padding:6px 4%}.mast nav{display:flex}.arrival{top:11%}.guide button{padding:0 7px;font-size:.8rem}.arrival h1{font-size:clamp(2.4rem,11vw,4rem)}}
 @media(max-width:360px){.guide{justify-content:space-between}.mast{gap:3px}.order{padding:0 4px}}
 @media(prefers-reduced-motion:reduce),(max-height:539px){.viewport{height:auto;min-height:0}.arrival{position:relative;inset:auto;padding:50px 10px}}
-/* Keep camera aspect and WebGL buffers stable while the address bar slides.
-   The sticky viewport clips the extra water at the bottom. */
+/* Let the waterfront extend past the controls during browser bar animation.
+   Clip at the flight boundary so it never covers the following section. */
+@supports (overflow:clip) and (height:100lvh){
+ .flying .flight{overflow:clip}
+ .flying .viewport{overflow:visible}
+}
 .flying .sky{cursor:pointer;bottom:auto;height:100lvh;min-height:100%}
 .caption a+a{margin-left:22px}
 #directions .section-lead{padding-top:clamp(32px,5vw,72px)}
@@ -324,9 +328,18 @@ footer{padding-top:clamp(42px,5vw,84px)}
 .flying .arrival h1{font-size:clamp(2rem,min(10.8vw,9.6svh),8rem)}
 /* Only the artwork follows the browser bars. Keep scroll distances stable. */
 .scroll-unit{position:fixed;top:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none}
-.flying .viewport,.pinned .orbit{max-width:100%;min-height:0;height:100vh;height:100dvh}
+.flying .viewport,.pinned .orbit{max-width:100%;min-height:0;height:100vh;height:100dvh;height:var(--visible-edge,100dvh)}
 .flying .guide{top:max(1.5%,env(safe-area-inset-top))}
-.flying .caption{bottom:max(3svh,env(safe-area-inset-bottom))}
+/* Even before visualViewport reports a returning toolbar, keep links in
+   the area visible with both bars expanded. */
+.flying .caption{
+ --clearance:3svh;
+ bottom:calc(max(0px,100% - 100svh) + max(var(--clearance),env(safe-area-inset-bottom)));
+}
+.flying .caption:before{
+ bottom:calc(-12svh - max(0px,100lvh - 100svh));
+ background:linear-gradient(transparent,#080611c9 17svh,#080611a8 24svh,transparent 34svh);
+}
 @media(max-width:760px){
  .flying .arrival a{margin-top:clamp(8px,2svh,18px)}
  .flying .arrival h1{font-size:min(10.6vw,6.7svh)}
@@ -334,7 +347,7 @@ footer{padding-top:clamp(42px,5vw,84px)}
  .pinned .orbit-nav{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(max-height:640px) and (min-height:540px){
- .flying .caption{bottom:1.5svh}
+ .flying .caption{--clearance:1.5svh}
  .flying .arrival{top:calc(var(--mast-height,94px) + 1.6svh)}
  .flying .caption h2{margin:0;font-size:1.62rem}
  .flying .guide{top:1svh}
