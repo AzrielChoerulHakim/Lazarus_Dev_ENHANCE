@@ -40,7 +40,7 @@ function draw(){
    captured=true;
   }
  }
- if(ascent>.51)return;
+ if(ascent>.51){guide.inert=caption.inert=arrival.inert=true;return;}
  if(flight.getBoundingClientRect().bottom<=0)return;
  const p=clamp((scrollY-flight.offsetTop)/span())*4;
  const k=Math.floor(p),f=clamp((p-k-.19)/.62),t=f*f*(3-2*f),v=k+t;
@@ -68,7 +68,7 @@ function fallback(){document.body.classList.remove('flying');mist(-1);orbit.clas
 async function enable(){
  if(!mode.matches||parseFloat(getComputedStyle(document.documentElement).fontSize)>23)return fallback();
  try{
-  if(!render)render=await (await import('./scene.js?v=finish6')).build(sky,works,request);
+  if(!render)render=await (await import('./scene.js?v=polish7')).build(sky,works,request);
   if(!mode.matches)return;
   document.body.classList.add('flying');measureRail();request();tick();
   if(!initialFlight)return;
@@ -81,7 +81,7 @@ async function enable(){
 sky.addEventListener('webglcontextlost',fallback,true);
 mode.onchange=enable;addEventListener('scroll',request,{passive:true});addEventListener('resize',request);
 
-sky.onclick=()=>{if(active>=0)location.assign(caption.querySelector('a').href);else if(render)go(1)};
+sky.onclick=()=>{if(active>=0&&!caption.inert)location.assign(caption.querySelector('a').href);else if(render&&active<0)go(1)};
 const track=document.querySelector('.ticker'),row=track.firstElementChild;
 for(let i=0;i<3;i++){
  const copy=row.cloneNode(true);copy.setAttribute('aria-hidden','true');
@@ -136,7 +136,8 @@ for(let i=1;i<=145;i++){
  orbit.prepend(star);
 }
 const moving=matchMedia('(prefers-reduced-motion:no-preference) and (min-height:480px)');
-let step=0,pitch=0,current=-1,frame=0,w,h,paint,shown=false,clock;
+let previousLayout;
+let step=0,current=-1,frame=0,w,h,paint,shown=false,clock;
 let push=0,dock=0,approach=0,fieldW,fieldH,left,topPad;
 let lastDraw=-100,travel=0,zoom=0,raf=0;
 function drawPlanets(t){
@@ -178,7 +179,7 @@ new IntersectionObserver(([entry])=>{
 }).observe(system);
 document.addEventListener('visibilitychange',restart);
 canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
-import('./planets.js?v=finish6').then(({planets})=>{
+import('./planets.js?v=polish7').then(({planets})=>{
  paint=planets(canvas);
  system.classList.add('gpu');
  restart();
@@ -194,6 +195,7 @@ function positionRail(){
  orbit.style.setProperty('--entry',smooth((ascent-.85)/.14));
  if(!step)return;
  const raw=-catalogue.getBoundingClientRect().top/step;
+ if(previousLayout&&orbit.clientHeight===fieldH)previousLayout.offset=raw*step;
  // Keep the last preview readable before moving through the orbit.
  const distance=(raw-last)*step/fieldH;
  const leaving=distance>.12;
@@ -210,15 +212,15 @@ function positionRail(){
  const u=clamp((linear-.09)/.82);
  const progress=travel=Math.min(last,Math.max(0,base+u*u*(3-2*u)));
  zoom=(arriving?1:clamp(1+raw*1.6))*clamp(1+(last-raw)*1.6)*(.5+.5*Math.cos(progress*2*Math.PI));
- rail.style.transform='translate3d('+(-pitch*progress)+'px,0,0)';
+ // The pictures share one aperture. A stopped gesture must leave a
+ // readable title and a complete preview area, even halfway through a turn.
+ const index=Math.round(progress);
  cards.forEach((card,i)=>{
-  const distance=clamp(Math.abs(i-progress));
-  card.style.opacity=1-distance;
-  card.style.pointerEvents=distance>.50?'none':'';
-  card.style.transform='scale('+(1-distance*.12)+')';
+  const shift=Math.max(-1,Math.min(1,i-progress));
+  card.style.setProperty('--shift',shift*100+'%');
+  card.classList.toggle('selected',i===index);
  });
  drawPlanets(performance.now());
- const index=Math.round(progress);
  if(index===current)return;
  current=index;
  count.textContent=String(index+1).padStart(2,'0')+' / 0'+cards.length;
@@ -226,15 +228,23 @@ function positionRail(){
  next.disabled=index===last;
  bodies.forEach(b=>b.button.setAttribute('aria-pressed',String(b.i===index)));
 }
-function measureRail(){
+function measureRail(event){
+ const old=previousLayout;
+ const resized=old&&event?.type==='resize';
+ const offset=old?.offset??0;
+ const preserve=resized&&old.step&&offset>=-3*old.fieldH;
  step=0;
  orbit.classList.remove('approach','departure');push=dock=0;orbit.inert=false;mist(-1);
  catalogue.classList.toggle('pinned',moving.matches&&CSS.supports('overflow','clip'));
  catalogue.style.height='';
- rail.style.transform='';
- for(const card of cards)card.style.opacity=card.style.transform=card.style.pointerEvents='';
+ previousLayout=null;
+ for(const card of cards){card.style.removeProperty('--shift');card.classList.remove('selected')}
  if(!catalogue.classList.contains('pinned'))return;
- if(orbit.scrollHeight>orbit.clientHeight+1||orbit.firstElementChild.offsetTop<0||parseFloat(getComputedStyle(document.documentElement).fontSize)>23){
+ // Ignore last frame's full-viewport canvas and transformed planet hit areas.
+ const gap=parseFloat(getComputedStyle(orbit).rowGap);
+ const required=[orbit.querySelector('.section-lead'),system,rail,nav]
+  .reduce((height,el)=>height+el.offsetHeight,3*gap);
+ if(required>orbit.clientHeight+1||parseFloat(getComputedStyle(document.documentElement).fontSize)>23){
   catalogue.classList.remove('pinned');return;
  }
  w=system.clientWidth;h=system.clientHeight;
@@ -242,9 +252,18 @@ function measureRail(){
  left=system.offsetLeft;topPad=system.offsetTop;
  for(const [name,value] of Object.entries({w:fieldW,h:fieldH,x:-left,y:-topPad}))
   canvas.style.setProperty('--field-'+name,value+'px');
- pitch=cards[1].getBoundingClientRect().left-cards[0].getBoundingClientRect().left;
- step=Math.round(Math.max(orbit.clientHeight*.72,pitch*.85));
+ step=Math.round(Math.max(fieldH*.72,(rail.clientWidth+fieldW*.08)*.85));
  catalogue.style.height=Math.round(2.42*fieldH)+step*last+'px';
+ const start=catalogue.getBoundingClientRect().top+scrollY;
+ previousLayout={start,step,fieldH};
+ if(preserve){
+  const tail=offset-last*old.step;
+  // Preserve the selected world and the close-up when mobile browser chrome changes.
+  if(tail<old.fieldH*2.42){
+   const nextOffset=offset<0?offset*fieldH/old.fieldH:tail<=0?offset/old.step*step:last*step+tail/old.fieldH*fieldH;
+   scrollTo({top:start+nextOffset,behavior:'instant'});
+  }
+ }
  positionRail();restart();
 }
 let journey=0;

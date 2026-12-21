@@ -103,9 +103,21 @@
 .system img{left:50%;top:28.4%;width:min(15%,12svh);transform:translate(-50%,-50%);filter:drop-shadow(0 0 22px #f30874aa)}
 .system button{left:0;top:0;background:none;border:0;border-radius:50%;cursor:pointer;padding:0}
 .system:not(.gpu) button{background:radial-gradient(circle at 28% 24%,#fff,var(--tone) 24%,#130c18 70%);box-shadow:0 0 12px var(--tone)}
-.star{position:absolute;width:2px;height:2px;border-radius:50%;background:white;pointer-events:none}
-.pinned .gallery{display:flex;width:100%;gap:8vw;padding:0 calc((100% - var(--size))/2);will-change:transform}
-.pinned .gallery .specimen{flex:0 0 var(--size);max-width:none;min-width:0;display:flex;align-items:center;justify-content:center;gap:3vw}
+.star{display:none}.pinned .star{display:block;position:absolute;width:2px;height:2px;border-radius:50%;background:white;pointer-events:none}
+.pinned .gallery{display:grid;grid-template-columns:minmax(0,1fr);width:var(--size);padding:0;gap:0}
+.pinned .gallery .specimen:nth-child(n){grid-area:1/1}
+.pinned .specimen-art{position:relative}
+.pinned .specimen-art img{translate:var(--shift,0%) 0}
+.pinned .specimen:not(.selected) .specimen-caption{opacity:0}
+.pinned .specimen:not(.selected){pointer-events:none}
+.pinned .specimen.selected{z-index:1}
+.pinned .specimen .specimen-art{background:none}
+.pinned .specimen-caption{flex:1 1 0;max-width:41%}
+@media(max-width:700px) and (min-height:681px){
+ .pinned .specimen-caption{flex:none;max-width:100%}
+}
+@media(max-height:680px){.pinned .specimen-caption{max-width:60%}}
+.pinned .gallery .specimen{max-width:none;min-width:0;display:flex;align-items:center;justify-content:center;gap:3vw}
 .pinned .specimen-art{width:min(49%,43svh);flex:none}
 .pinned .specimen-caption{display:block;margin:0}
 .pinned .specimen-caption h3{font:normal clamp(24px,3.4vw,54px)/1 Georgia,serif}
@@ -268,3 +280,36 @@ body:not(.flying) .exhibit,body:not(.flying) .frame{min-width:0}
 body:not(.flying) .viewport{overflow:clip}
 .mast .order,.arrival .solid,footer .solid{transition:color .25s}
 .mast .order:hover,.arrival .solid:hover,footer .solid:hover{color:white;text-decoration:underline;text-underline-offset:6px}
+
+/* Keep the page legible over the city lights and moving ribbon. */
+.arrival h1{font-weight:750;line-height:1.055}
+.arrival:before{background:radial-gradient(ellipse closest-side,#0a0313e0 12%,transparent)}
+.flying .guide .return{min-width:44px;text-align:left}
+.caption a:first-of-type{color:var(--rose)}
+.caption a+a{color:#fff}
+.pinned .specimen-caption h3{letter-spacing:-.035em}
+.orbit-nav span{min-width:5.1em;text-align:center}
+.orbit-nav button:enabled:hover{background:none}
+#projects{padding-block:clamp(16px,2.2vw,32px)}
+#projects .project-row a{gap:14px}
+#projects .project-row span{color:#d2cbd2}
+.prices article{grid-template-columns:1.08fr .9fr 1.25fr minmax(9.8em,auto)}
+.prices article a{justify-self:start}
+.prices article:hover strong,.prices article:focus-within strong{color:#ffcae1}
+.pinned ~ .process,body:has(.pinned) footer{background:linear-gradient(100deg,#09090bf5 4%,#09090bb8 51%,#09090b22)}
+.process{padding-bottom:clamp(48px,7vw,112px)}
+footer{padding-top:clamp(42px,5vw,84px)}
+@media(max-width:1000px){.prices article{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){
+ .prices article{grid-template-columns:1fr}
+ .prices article h3{font-size:1.28rem}
+ .prices article p{max-width:40ch}
+ .prices strong{line-height:1.1}
+ .pinned ~ .process,body:has(.pinned) footer{background:linear-gradient(90deg,#09090bf5,#09090b66)}
+}
+.flight,.directions{overflow-anchor:none}
+.pinned .specimen-art{align-self:center}
+.pinned .specimen-art img{height:auto}
+@media(max-width:700px) and (min-height:681px){
+ .pinned .gallery .specimen{justify-content:flex-start}
+}

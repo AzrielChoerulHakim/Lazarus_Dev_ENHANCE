@@ -22,9 +22,25 @@ with sync_playwright() as runner:
             expect(planet).to_have_attribute("aria-pressed", "true", timeout=5000)
             page.wait_for_function("""index=>{
                 const box=document.querySelectorAll('.specimen')[index].getBoundingClientRect();
-                return Math.abs(box.x+box.width/2-innerWidth/2)<2;
+                const card=document.querySelectorAll('.specimen')[index];
+                const picture=card.querySelector('img').getBoundingClientRect();
+                const frame=card.querySelector('.specimen-art').getBoundingClientRect();
+                return card.classList.contains('selected') &&
+                    Math.abs(box.x+box.width/2-innerWidth/2)<2 &&
+                    Math.abs(picture.left-frame.left)<2;
             }""", arg=index, timeout=5000)
             page.wait_for_timeout(400)
+        page.evaluate("""()=>{
+            const rail=document.querySelector('#directions');
+            scrollTo(0,rail.offsetTop+5*(rail.offsetHeight-2.42*innerHeight)/6)
+        }""")
+        expect(page.locator(".orbit-nav span")).to_have_text("06 / 07")
+        for height in (806,844):
+            page.set_viewport_size(dict(width=390,height=height))
+            page.wait_for_timeout(320)
+            expect(page.locator(".pinned .selected h3")).to_have_text("Pencil Sketch Loader")
+            assert page.locator(".selected").evaluate("""el=>
+                Math.abs(parseFloat(el.style.getPropertyValue('--shift')))<1""")
         page.emulate_media(reduced_motion="reduce")
         expect(page.locator(".pinned")).to_have_count(0)
         page.emulate_media(reduced_motion="no-preference")
