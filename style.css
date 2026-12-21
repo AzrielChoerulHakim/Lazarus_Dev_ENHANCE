@@ -320,7 +320,9 @@ footer{padding-top:clamp(42px,5vw,84px)}
 .flying .mast{position:absolute;inset:0 0 auto;background:linear-gradient(#09090bf2, #09090b99 70%,transparent)}
 .flying .arrival{top:calc(var(--mast-height,94px) + clamp(12px,4svh,56px))}
 .flying .arrival h1{font-size:clamp(2rem,min(10.8vw,9.6svh),8rem)}
-.flying .viewport,.pinned .orbit{max-width:100%;min-height:0}
+/* Only the artwork follows the browser bars. Keep scroll distances stable. */
+.scroll-unit{position:fixed;top:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none}
+.flying .viewport,.pinned .orbit{max-width:100%;min-height:0;height:100vh;height:100dvh}
 .flying .guide{top:max(1.5%,env(safe-area-inset-top))}
 .flying .caption{bottom:max(3svh,env(safe-area-inset-bottom))}
 @media(max-width:760px){

@@ -1,7 +1,12 @@
 import {debris} from './debris.js';
 import {mist} from './ascent.js';
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
-const bridge=()=>document.body.classList.contains('flying')&&step ? 1-catalogue.getBoundingClientRect().top/(3*orbit.offsetHeight) : -1;
+const unit=document.createElement('div');
+unit.className='scroll-unit';
+unit.setAttribute('aria-hidden','true');
+document.body.append(unit);
+let travelHeight=unit.offsetHeight;
+const bridge=()=>document.body.classList.contains('flying')&&step ? 1-catalogue.getBoundingClientRect().top/(3*travelHeight) : -1;
 const portrait=document.createElement('canvas');
 portrait.width=portrait.height=384;
 let captured=false;
@@ -14,7 +19,7 @@ const controls=works.map((el,i)=>{
  const b=document.createElement('button');b.textContent=['Karya','CV','Usaha','Nikah'][i];
  b.setAttribute('aria-label',b.textContent+' — '+el.querySelector('h3').textContent);b.onclick=()=>go(i+1);guide.querySelector('.steps').append(b);return b
 });
-const span=()=>flight.offsetHeight-sky.offsetHeight*(step?3:1);
+const span=()=>flight.offsetHeight-(step?3*travelHeight:sky.offsetHeight);
 function go(n){
  const from=scrollY,to=flight.offsetTop+span()*n/4,start=performance.now();
  cancelAnimationFrame(anim);
@@ -238,7 +243,7 @@ function positionRail(){
  if(raw>=-1)prepareOrbit();
  if(previousLayout&&orbit.clientHeight===fieldH)previousLayout.offset=raw*step;
  // Keep the last preview readable before moving through the orbit.
- const distance=(raw-last)*step/fieldH;
+ const distance=(raw-last)*step/travelHeight;
  const leaving=distance>.12;
  push=smooth((distance-.12)/1.18);
  dock=smooth((distance-1.17)/.96);
@@ -269,40 +274,51 @@ function positionRail(){
  next.disabled=index===last;
  bodies.forEach(b=>b.button.setAttribute('aria-pressed',String(b.i===index)));
 }
-function measureRail(event){
- root.style.setProperty('--mast-height',document.querySelector('.mast').offsetHeight+'px');
- const old=previousLayout;
- const resized=old&&event?.type==='resize';
- const offset=old?.offset??0;
- const preserve=resized&&old.step&&offset>=-3*old.fieldH;
- step=0;
- orbit.classList.remove('approach','departure');push=dock=0;orbit.inert=false;mist(-1);
- catalogue.classList.toggle('pinned',!root.dataset.light&&moving.matches&&CSS.supports('overflow','clip'));
- catalogue.style.height='';
- previousLayout=null;
- for(const card of cards){card.style.removeProperty('--shift');card.classList.remove('selected')}
- if(!catalogue.classList.contains('pinned'))return;
- // Ignore last frame's full-viewport canvas and transformed planet hit areas.
- const gap=parseFloat(getComputedStyle(orbit).rowGap);
- const required=[orbit.querySelector('.section-lead'),system,rail,nav]
-  .reduce((height,el)=>height+el.offsetHeight,3*gap);
- if(required>orbit.clientHeight+1||parseFloat(getComputedStyle(document.documentElement).fontSize)>23){
-  catalogue.classList.remove('pinned');return;
- }
+function measureField(){
  w=system.clientWidth;h=system.clientHeight;
  fieldW=orbit.clientWidth;fieldH=orbit.clientHeight;
  left=system.offsetLeft;topPad=system.offsetTop;
  for(const [name,value] of Object.entries({w:fieldW,h:fieldH,x:-left,y:-topPad}))
   canvas.style.setProperty('--field-'+name,value+'px');
- step=Math.round(Math.max(fieldH*.72,(rail.clientWidth+fieldW*.08)*.85));
- catalogue.style.height=Math.round(2.42*fieldH)+step*last+'px';
+}
+function measureRail(event){
+ root.style.setProperty('--mast-height',document.querySelector('.mast').offsetHeight+'px');
+ const old=previousLayout;
+ const resized=old&&event?.type==='resize';
+ const offset=old?.offset??0;
+ travelHeight=unit.offsetHeight;
+ // Browser chrome changed only the visible field. Keep the rail in flow,
+ // including while the final camera move is fixed above the next section.
+ if(resized&&step&&travelHeight===old.travelHeight&&orbit.clientWidth===fieldW
+    &&orbit.clientHeight!==fieldH&&orbit.clientHeight>=travelHeight){
+  measureField();
+  positionRail();
+  return;
+ }
+ const preserve=resized&&old.step&&offset>=-3*old.travelHeight;
+ step=0;
+ orbit.classList.remove('approach','departure');push=dock=0;orbit.inert=false;mist(-1);
+ catalogue.classList.toggle('pinned',!root.dataset.light&&moving.matches&&CSS.supports('overflow','clip'));
+ previousLayout=null;
+ for(const card of cards){card.style.removeProperty('--shift');card.classList.remove('selected')}
+ if(!catalogue.classList.contains('pinned')){catalogue.style.height='';return;}
+ // Ignore last frame's full-viewport canvas and transformed planet hit areas.
+ const gap=parseFloat(getComputedStyle(orbit).rowGap);
+ const required=[orbit.querySelector('.section-lead'),system,rail,nav]
+  .reduce((height,el)=>height+el.offsetHeight,3*gap);
+ if(required>orbit.clientHeight+1||parseFloat(getComputedStyle(document.documentElement).fontSize)>23){
+  catalogue.classList.remove('pinned');catalogue.style.height='';return;
+ }
+ measureField();
+ step=Math.round(Math.max(travelHeight*.72,(rail.clientWidth+fieldW*.08)*.85));
+ catalogue.style.height=Math.round(2.42*travelHeight)+step*last+'px';
  const start=catalogue.getBoundingClientRect().top+scrollY;
- previousLayout={start,step,fieldH};
- if(preserve){
+ previousLayout={start,step,travelHeight};
+ if(preserve&&(start!==old.start||step!==old.step||travelHeight!==old.travelHeight)){
   const tail=offset-last*old.step;
   // Preserve the selected world and the close-up when mobile browser chrome changes.
-  if(tail<old.fieldH*2.42){
-   const nextOffset=offset<0?offset*fieldH/old.fieldH:tail<=0?offset/old.step*step:last*step+tail/old.fieldH*fieldH;
+  if(tail<old.travelHeight*2.42){
+   const nextOffset=offset<0?offset*travelHeight/old.travelHeight:tail<=0?offset/old.step*step:last*step+tail/old.travelHeight*travelHeight;
    scrollTo({top:start+nextOffset,behavior:'instant'});
   }
  }
@@ -334,6 +350,13 @@ rail.addEventListener('focusin',event=>{
 });
 addEventListener('scroll',()=>{if(step&&!frame)frame=requestAnimationFrame(positionRail)},{passive:true});
 addEventListener('resize',measureRail);
+// Dynamic viewport units can change without a window resize on mobile.
+new ResizeObserver(()=>{
+ if(step&&(orbit.clientHeight!==fieldH||orbit.clientWidth!==fieldW)){
+  measureRail({type:'resize'});
+  request();
+ }
+}).observe(orbit);
 moving.addEventListener('change',measureRail);
 document.fonts.ready.then(measureRail);
 measureRail();
