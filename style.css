@@ -71,7 +71,7 @@
 .viewport [hidden]{display:none}
 @media(max-width:760px){.mast{padding:6px 4%}.mast nav{display:flex}.arrival{top:11%}.guide button{padding:0 7px;font-size:.8rem}.arrival h1{font-size:clamp(2.4rem,11vw,4rem)}}
 @media(max-width:360px){.guide{justify-content:space-between}.mast{gap:3px}.order{padding:0 4px}}
-@media(prefers-reduced-motion:reduce),(max-height:599px){.viewport{height:auto;min-height:0}.arrival{position:relative;inset:auto;padding:50px 10px}}
+@media(prefers-reduced-motion:reduce),(max-height:539px){.viewport{height:auto;min-height:0}.arrival{position:relative;inset:auto;padding:50px 10px}}
 .flying .sky{cursor:pointer}
 .caption a+a{margin-left:22px}
 #directions .section-lead{padding-top:clamp(32px,5vw,72px)}
@@ -244,7 +244,7 @@ footer h2{margin-bottom:clamp(24px,3vw,48px)}
  .steps button{padding-inline:6px}
  .guide button{font-size:.78rem}
 }
-@media(max-height:599px),(prefers-reduced-motion:reduce){
+@media(max-height:539px),(prefers-reduced-motion:reduce){
  .showroom{padding-top:32px}
  .frame{padding:0}
  .gallery{row-gap:54px}
@@ -315,3 +315,27 @@ footer{padding-top:clamp(42px,5vw,84px)}
 }
 .system .debris{position:absolute;inset:0;overflow:clip;pointer-events:none}
 .system .debris canvas{position:absolute;inset:0;width:100%;height:100%}
+
+/* The mast shares the first screen with the waterfront. */
+.flying .mast{position:absolute;inset:0 0 auto;background:linear-gradient(#09090bf2, #09090b99 70%,transparent)}
+.flying .arrival{top:calc(var(--mast-height,94px) + clamp(12px,4svh,56px))}
+.flying .arrival h1{font-size:clamp(2rem,min(10.8vw,9.6svh),8rem)}
+.flying .viewport,.pinned .orbit{max-width:100%;min-height:0}
+.flying .guide{top:max(1.5%,env(safe-area-inset-top))}
+.flying .caption{bottom:max(3svh,env(safe-area-inset-bottom))}
+@media(max-width:760px){
+ .flying .arrival a{margin-top:clamp(8px,2svh,18px)}
+ .flying .arrival h1{font-size:min(10.6vw,6.7svh)}
+ .flying .caption h2{font-size:clamp(1.65rem,7.5vw,2.25rem)}
+ .pinned .orbit-nav{padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-height:640px) and (min-height:540px){
+ .flying .caption{bottom:1.5svh}
+ .flying .arrival{top:calc(var(--mast-height,94px) + 1.6svh)}
+ .flying .caption h2{margin:0;font-size:1.62rem}
+ .flying .guide{top:1svh}
+}
+html[data-light] .rolling{animation:none}
+html[data-light] #projects{overflow-x:auto}
+html[data-light] #projects [aria-hidden]{display:none}
+body:not(.flying) .sky canvas{display:none}

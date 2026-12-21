@@ -27,9 +27,20 @@ export async function build(host,works,request){
   s.position.set(x,y,z);s.scale.setScalar(size);world.add(s);return s
  }
  const dark=solid(0x110e1a);
+ // Six window textures, one instanced draw each, including reflections.
+ const towers=windows.map(material=>{
+  const group=new T.InstancedMesh(block,material,50);
+  group.count=0;world.add(group);return group;
+ });
+ const tower=new T.Object3D();
  for(let i=0;i<145;i++){
   const x=rand()*170-85,z=-10-rand()*80,h=7+rand()*36,w=2+rand()*6;
-  const m=windows[i%6];mesh(block,m,x,h/2,z,w,h,w);mesh(block,m,x,-h/2,z,w,-h,w);
+  const group=towers[i%6];
+  for(const side of [1,-1]){
+   tower.position.set(x,side*h/2,z);tower.scale.set(w,h,w);
+   tower.rotation.x=side<0?Math.PI:0;tower.updateMatrix();
+   group.setMatrixAt(group.count++,tower.matrix);
+  }
   if(i%3===0){mesh(block,dark,x,h+.7,z,.09,1.4,.09);flare(x,h+1.5,z,2,0xff1558,1)}
  }
  const water=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:{value:0}},
@@ -93,9 +104,17 @@ export async function build(host,works,request){
  const updateHarbour=harbour(world,block,plane,haze);
  host.append(renderer.domElement);
  let width,height;
- function resize(){width=host.clientWidth;height=host.clientHeight;renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setSize(width,height,false);cam.aspect=width/height;cam.updateProjectionMatrix();request()}
+ function resize(){
+  const w=host.clientWidth,h=host.clientHeight;
+  if(!w||!h||(w===width&&h===height))return;
+  width=w;height=h;
+  const ratio=Math.min(devicePixelRatio,w<=760?1.3:1.5,Math.sqrt(1800000/(w*h)));
+  renderer.setDrawingBufferSize(w,h,ratio);
+  cam.aspect=w/h;cam.updateProjectionMatrix();request();
+ }
  new ResizeObserver(resize).observe(host);resize();
  return (v,burst,lift=0)=>{
+  resize();
   const d=Math.max(24,35/cam.aspect),zoom=Math.max(7.4,7.15/cam.aspect);
   const stops=[{x:0,y:6,z:d,aim:6+d*.085},...signs.map(s=>({...s,z:s.z+zoom,aim:s.y-.055*zoom}))];
   const pulse=Math.pow(Math.max(0,Math.sin(Math.PI*6*v)),4); signs.forEach(s=>s.neon.color.setHex(colors[signs.indexOf(s)]).multiplyScalar(1+2*pulse));
