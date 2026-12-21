@@ -1,3 +1,4 @@
+import {harbour} from './harbour.mjs';
 import * as T from 'three';
 export async function build(host,works,request){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
@@ -89,6 +90,7 @@ export async function build(host,works,request){
  for(let i=0;i<rain.length;i+=6){let x=rand()*50-25,y=rand()*25,z=rand()*25;rain.set([x,y,z,x+.015,y-.22,z],i)}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(rain,3));
  const streaks=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xffcfee,transparent:true,opacity:.24}));world.add(streaks);
+ const updateHarbour=harbour(world,block,plane,haze);
  host.append(renderer.domElement);
  let width,height;
  function resize(){width=host.clientWidth;height=host.clientHeight;renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setSize(width,height,false);cam.aspect=width/height;cam.updateProjectionMatrix();request()}
@@ -113,6 +115,7 @@ export async function build(host,works,request){
   world.fog.density=.006+.002*Math.max(0,1-v);
   const time=performance.now()/1000;
   water.uniforms.time.value=time;
+  updateHarbour(time);
   glints.forEach((g,j)=>g.material.opacity=.63+.26*Math.sin(time*2+j));
   signs.forEach((s,j)=>{
    const focus=Math.max(0,1-Math.abs(v-1-j)*3);

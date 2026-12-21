@@ -1,3 +1,4 @@
+import {debris} from './debris.js';
 import {mist} from './ascent.js';
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
 const bridge=()=>document.body.classList.contains('flying')&&step ? 1-catalogue.getBoundingClientRect().top/(3*orbit.offsetHeight) : -1;
@@ -68,7 +69,7 @@ function fallback(){document.body.classList.remove('flying');mist(-1);orbit.clas
 async function enable(){
  if(!mode.matches||parseFloat(getComputedStyle(document.documentElement).fontSize)>23)return fallback();
  try{
-  if(!render)render=await (await import('./scene.js?v=polish7')).build(sky,works,request);
+  if(!render)render=await (await import('./scene.js?v=night8')).build(sky,works,request);
   if(!mode.matches)return;
   document.body.classList.add('flying');measureRail();request();tick();
   if(!initialFlight)return;
@@ -120,6 +121,7 @@ system.className='system';
 system.innerHTML='<canvas aria-hidden="true"></canvas><img src="assets/fold-mark.svg" alt="Lazarus Dev">';
 rail.before(system);
 const canvas=system.querySelector('canvas');
+const drawDebris=debris(system);
 const colors=['ffd594','ec3726','b4a0ff','6331ff','b6ceff','ad87dc','6290ff'];
 const bodies=cards.map((card,i)=>{
  const button=document.createElement('button');
@@ -152,15 +154,18 @@ function drawPlanets(t){
   b.x=w*(.5+.355*Math.sin(angle)*lens*(1+.056*Math.cos(2*angle+b.i)));
   b.y=h*(.284+.267*z*lens+incline+.044*Math.sin(t*.0006+b.i*2)*(1-focus));
   b.size=Math.min(w*.46,h*.52)*lens*(.255+focus*(.235+.13*zoom));
+  b.y=Math.max(10+b.size*.5,b.y);
   b.depth=z;
   const hit=Math.max(44,b.size);
   const style=b.button.style;
   style.width=style.height=hit+'px';
   style.transform='translate('+(b.x-hit/2)+'px,'+(b.y-hit/2)+'px)';
  }
- if(paint&&t-lastDraw>=32){
+ if(t-lastDraw>=32){
+  drawDebris(t,w,h,travel,approach,push);
+
   lastDraw=t;
-  paint([...bodies].sort((a,b)=>a.depth-b.depth),w,h,t/1000,
+  if(paint)paint([...bodies].sort((a,b)=>a.depth-b.depth),w,h,t/1000,
     {fieldW,fieldH,left,topPad,approach,push,dock,city:captured?portrait:null});
  }
 }
@@ -179,7 +184,7 @@ new IntersectionObserver(([entry])=>{
 }).observe(system);
 document.addEventListener('visibilitychange',restart);
 canvas.addEventListener('webglcontextlost',()=>{paint=null;system.classList.remove('gpu')});
-import('./planets.js?v=polish7').then(({planets})=>{
+import('./planets.js?v=night8').then(({planets})=>{
  paint=planets(canvas);
  system.classList.add('gpu');
  restart();
