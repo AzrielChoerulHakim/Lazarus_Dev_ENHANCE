@@ -19,7 +19,7 @@ const controls=works.map((el,i)=>{
  const b=document.createElement('button');b.textContent=['Karya','CV','Usaha','Nikah'][i];
  b.setAttribute('aria-label',b.textContent+' — '+el.querySelector('h3').textContent);b.onclick=()=>go(i+1);guide.querySelector('.steps').append(b);return b
 });
-const span=()=>flight.offsetHeight-(step?3*travelHeight:sky.offsetHeight);
+const span=()=>flight.offsetHeight-(step?3*travelHeight:sky.parentElement.offsetHeight);
 function go(n){
  const from=scrollY,to=flight.offsetTop+span()*n/4,start=performance.now();
  cancelAnimationFrame(anim);
@@ -49,9 +49,12 @@ function draw(){
  if(ascent>.51){guide.inert=caption.inert=arrival.inert=true;return;}
  if(flight.getBoundingClientRect().bottom<=0)return;
  const p=clamp((scrollY-flight.offsetTop)/span())*4;
- const k=Math.floor(p),f=clamp((p-k-.19)/.62),t=f*f*(3-2*f),v=k+t;
+ // Respond within the first short swipe. Keep the reading holds between works.
+ const k=Math.floor(p);
+ const t=k===0?smooth((p-.035)/.845):smooth((p-k-.19)/.62);
+ const v=k+t;
  const lift=clamp(ascent/.395);
- render(v,Math.sin(Math.PI*t),lift);
+ render(v,Math.sin(Math.PI*t)*(k===0 ? .45 : 1),lift);
  const fade=1-smooth(ascent*9);
  guide.style.opacity=fade;
  guide.inert=ascent>.11;
@@ -231,6 +234,8 @@ nearOrbit.observe(catalogue);
 function positionRail(){
  frame=0;
  const ascent=bridge();
+ // No planet DOM work while the waterfront alone is on screen.
+ if(ascent<-.15&&previousLayout?.offset < -3.45*travelHeight)return;
  mist(ascent);
  if(ascent>-.15)prepareOrbit();
  const arriving=ascent>=.49&&ascent<1;
@@ -332,11 +337,17 @@ moving.addEventListener('change',stopJourney);
 function seekCard(index,behavior){
  stopJourney();
  if(!step)return;
+ // Without the GPU renderer select directly, even on a slow first paint.
+ if(!paint||behavior==='instant'){
+  scrollTo({top:scrollY+catalogue.getBoundingClientRect().top+step*index,behavior:'instant'});
+  positionRail();
+  return;
+ }
  const from=scrollY,start=performance.now();
  const duration=Math.min(1000,530+Math.abs(index-current)*105);
  function move(now){
   if(!step)return;
-  const u=behavior==='instant'?1:clamp((now-start)/duration);
+  const u=clamp((now-start)/duration);
   const target=scrollY+catalogue.getBoundingClientRect().top+step*index;
   scrollTo({top:from+(target-from)*u*u*(3-2*u),behavior:'instant'});
   if(u<1)journey=requestAnimationFrame(move);

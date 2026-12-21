@@ -72,7 +72,9 @@
 @media(max-width:760px){.mast{padding:6px 4%}.mast nav{display:flex}.arrival{top:11%}.guide button{padding:0 7px;font-size:.8rem}.arrival h1{font-size:clamp(2.4rem,11vw,4rem)}}
 @media(max-width:360px){.guide{justify-content:space-between}.mast{gap:3px}.order{padding:0 4px}}
 @media(prefers-reduced-motion:reduce),(max-height:539px){.viewport{height:auto;min-height:0}.arrival{position:relative;inset:auto;padding:50px 10px}}
-.flying .sky{cursor:pointer}
+/* Keep camera aspect and WebGL buffers stable while the address bar slides.
+   The sticky viewport clips the extra water at the bottom. */
+.flying .sky{cursor:pointer;bottom:auto;height:100lvh;min-height:100%}
 .caption a+a{margin-left:22px}
 #directions .section-lead{padding-top:clamp(32px,5vw,72px)}
 #projects{overflow:hidden;border-block:1px solid #ffffff24;padding:14px 0}
